@@ -18,7 +18,7 @@ const fetch=(url,init={})=>globalThis.fetch(url,url.startsWith(base(0)+'/')&&ses
 async function boot(){
   service=spawn(process.execPath,['src/host.mjs'],{
     cwd:fileURLToPath(new URL('..',import.meta.url)),windowsHide:true,
-    env:{...process.env,XLX_NOTICE_TRIAL:'',XLX_MONITOR_LIVE:'',XLX_MONITOR_CONFIG:'',XLX_PORT:String(port),XLX_HA_PORT:String(port+45),XLX_DATA:folder,XLX_BACKUP_CONFIG_DIR:'',XLX_RECOVERY_KEY_FILE:'',XLX_BACKUP_DIR:local,XLX_OFFSITE_DIR:remote,XLX_PAY_LIVE:'',XLX_PAY_DEMO:'on',XLX_WX_APPID:'',XLX_WX_SECRET:''}
+    env:{...process.env,XLX_HA_STRONG:'off',XLX_NOTICE_TRIAL:'',XLX_MONITOR_LIVE:'',XLX_MONITOR_CONFIG:'',XLX_PORT:String(port),XLX_HA_PORT:String(port+45),XLX_DATA:folder,XLX_BACKUP_CONFIG_DIR:'',XLX_RECOVERY_KEY_FILE:'',XLX_BACKUP_DIR:local,XLX_OFFSITE_DIR:remote,XLX_PAY_LIVE:'',XLX_PAY_DEMO:'on',XLX_WX_APPID:'',XLX_WX_SECRET:''}
   })
   service.stderr.on('data',buf=>process.stderr.write(buf))
   await new Promise((yes,no)=>{

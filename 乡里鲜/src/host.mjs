@@ -1,5 +1,5 @@
 import {fork} from 'node:child_process'
-import {Failover} from './failover.mjs'
+import {StrongFailover as Failover} from './ha-strong.mjs'
 import {Monitor} from './monitor.mjs'
 import {sampler} from './probe.mjs'
 import {Recovery,explanation} from './recovery.mjs'

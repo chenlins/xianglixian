@@ -1,6 +1,6 @@
 {
   "name": "xianglixian-local",
-  "version": "5.8.0",
+  "version": "6.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,6 +9,8 @@
   "scripts": {
     "start": "node src/host.mjs",
     "recovery": "node src/recovery-cli.mjs",
+    "test:strong": "node test/strong-flow.mjs",
+    "test:sync": "node test/sync-flow.mjs",
     "test:failover": "node test/failover-flow.mjs",
     "test:monitor": "node test/monitor-flow.mjs",
     "test:recovery": "node test/recovery-flow.mjs",

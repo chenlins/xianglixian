@@ -21,3 +21,19 @@
 .haReport p{margin:10px 0}
 @media(max-width:900px){.haPair{grid-template-columns:minmax(0,1fr) 112px minmax(0,1fr);padding:0 12px}.haNode{padding:14px}.haTop,.haHealth,.haBottom{padding:13px}.haArrow{background:none}}
 @media(max-width:600px){.haPair{grid-template-columns:1fr;gap:10px}.haArrow{display:flex;justify-content:center}.haTop>span:last-child{margin-left:0}.haHealth{gap:9px}.haBottom>span{min-width:0;flex:auto}.haTop{gap:7px}}
+.haProgress{padding:18px 22px}
+.haProgressHead,.haFacts{display:flex;align-items:center;flex-wrap:wrap;gap:12px;color:#62756d;font-size:13px}
+.haProgressHead b,.haFacts b{color:#183f31;font-size:14px}
+.haProgressHead button,.haProgressHead select{margin-left:auto}
+.haProgressHead select{max-width:100%}
+.haMeter{height:7px;overflow:hidden;background:#ebf0ed;border-radius:8px;margin:14px 0 12px}
+.haMeter span{height:100%;display:block;background:#248865;border-radius:8px}
+.haFacts{justify-content:space-between}
+.haProgress .moWarning{margin:14px 0 0}
+.haCell{white-space:normal;max-width:200px;min-width:120px;overflow-wrap:anywhere;line-height:1.6}
+.haChoice{font-weight:400;color:#597369;line-height:1.8;overflow-wrap:anywhere}
+@media(max-width:650px){.haProgress{padding:14px}.haProgressHead button,.haProgressHead select{margin-left:0}.haFacts{font-size:12px;gap:9px}}
+.haStrict .haVersion{margin-left:auto;font-weight:600;color:#155a46}
+.haStrict .haFacts{margin:16px 0 0;border-top:1px solid #e4ece8;padding:16px 0;font-variant-numeric:tabular-nums}
+.haStrict .haBottom{margin:0 -22px -18px;border-radius:0 0 12px 12px}
+@media(max-width:650px){.haStrict .haBottom{margin:0 -14px -14px}.haStrict .haVersion{margin-left:0}}

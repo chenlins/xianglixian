@@ -43,7 +43,7 @@ export class LabProxy {
     const fail=code=>{
       if(res.headersSent)return res.destroy()
       res.writeHead(code,{'content-type':'application/json; charset=utf-8','cache-control':'no-store','retry-after':'2'})
-      res.end(JSON.stringify({error:code===503?'双机演练正在切换，请稍后刷新并核对订单状态':'仅允许本机演练访问'}))
+      res.end(JSON.stringify({error:code===503?(this.confirm?'双机尚未确认，已暂停业务请求。请恢复后核对原订单和流水，勿重复提交':'双机演练正在切换，请稍后刷新并核对订单状态'):'仅允许本机演练访问'}))
     }
     if(req.headers.host!==host||!req.url.startsWith('/')||req.url.startsWith('//')||req.url.startsWith('/quit')||
       (req.headers.origin&&req.headers.origin!=='http://'+host))return fail(403)
@@ -52,6 +52,32 @@ export class LabProxy {
     const headers={...req.headers,host:'127.0.0.1:'+(node.port+i),'x-xlx-lab':node.secret,connection:'close'}
     if(req.headers.origin)headers.origin='http://'+headers.host
     delete headers['x-local-key']
+    // 动态请求的状态码、响应头和响应体都等到监督进程确认两份副本后才对外发送。
+    if(this.confirm&&!(req.method==='GET'&&/^\/(?:health|[a-z0-9-]+\.(?:js|css|png))?$/.test(req.url))){
+      if(req.url.startsWith('/_ha-'))return fail(403)
+      const execute=()=>new Promise((resolve,reject)=>{
+        if(req.aborted)return reject(Error('请求中止'))
+        const proxy=http.request({hostname:'127.0.0.1',port:node.port+i,path:req.url,method:req.method,headers,agent:false},r=>{
+          const parts=[]
+          r.on('data',part=>parts.push(part))
+          r.once('error',reject)
+          r.once('end',()=>r.complete?resolve({code:r.statusCode,headers:r.headers,body:Buffer.concat(parts)}):reject(Error('响应不完整')))
+        })
+        const timer=setTimeout(()=>proxy.destroy(Error('业务响应超时')),15000)
+        proxy.once('close',()=>clearTimeout(timer))
+        proxy.on('error',reject)
+        req.on('error',()=>proxy.destroy(Error('请求中断')))
+        req.pipe(proxy)
+      })
+      return this.confirm(node,execute,req.method).then(({value,seq,epoch})=>{
+        if(res.destroyed)return
+        const h={...value.headers,'x-xlx-drill':node.name,'x-xlx-epoch':String(epoch),'x-xlx-commit':String(seq)}
+        delete h['transfer-encoding']
+        res.writeHead(value.code,h)
+        res.end(value.body)
+      }).catch(()=>fail(503))
+    }
+
     const proxy=http.request({hostname:'127.0.0.1',port:node.port+i,path:req.url,method:req.method,headers,agent:false},r=>{
       res.writeHead(r.statusCode,{...r.headers,'x-xlx-drill':node.name})
       r.on('error',()=>res.destroy())
@@ -104,9 +130,9 @@ export function standby(){
   })
   return u
 }
-export async function primary(name,folder,gateway,agent){
+export async function primary(name,folder,gateway,agent,locked=false,strict=false){
   const port=gateway+(name==='A'?10:20),secret=randomUUID()
-  const u=launch('./server.mjs',{XLX_PORT:String(port),XLX_DATA:folder,XLX_LAB_SECRET:secret,XLX_LAB_GATE:String(gateway),
+  const u=launch('./server.mjs',{XLX_PORT:String(port),XLX_DATA:folder,XLX_LAB_SECRET:secret,XLX_LAB_GATE:String(gateway),XLX_LAB_STRICT:strict?'1':'0',XLX_LAB_LEDGER_LOCK:locked?'1':'0',
     XLX_CLOUD:'',XLX_SUPERVISED:'',XLX_PAY_LIVE:'off',XLX_PAY_DEMO:'on',XLX_PAY_FILE:'',XLX_AMAP_KEY:'',
     XLX_MONITOR_LIVE:'off',XLX_NOTICE_TRIAL:'off',XLX_WX_SETTINGS:'',XLX_WX_APPID:'',XLX_WX_SECRET:''})
   Object.assign(u,{name,port,secret,offline:false})

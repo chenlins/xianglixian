@@ -1,4 +1,4 @@
-import {existsSync,readFileSync,statSync} from 'node:fs'
+import {existsSync,readFileSync,copyFileSync,constants,unlinkSync} from 'node:fs'
 import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {safeDir,regular,atomic,insist} from './archive.mjs'
@@ -32,7 +32,19 @@ export class Failover{
   }
   dir(name){return join(this.root,name,this.d.dirs[name])}
   fileOf(name){return join(this.dir(name),'shop.sqlite')}
-  save(){safeDir(this.root);atomic(this.file,JSON.stringify(this.d))}
+  save(){
+    safeDir(this.root)
+    const content=JSON.stringify(this.d)
+    for(let retry=0;;retry++){
+      try{atomic(this.file,content);return}catch(e){
+        // Windows 上短时间被读取的状态文件可能无法原子替换。只清理此次写入的临时文件。
+        if(e.syscall!=='rename'||!['EBUSY','EPERM','EACCES'].includes(e.code))throw e
+        if(e.path?.startsWith(this.file+'.')&&e.path.endsWith('.tmp'))try{unlinkSync(e.path)}catch{}
+        if(retry>=5)throw e
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,20*2**retry)
+      }
+    }
+  }
   log(kind,detail,who='系统'){
     this.d.events.unshift({at:Date.now(),kind,detail,who,epoch:this.d.epoch,active:this.d.active})
     this.d.events.length=Math.min(this.d.events.length,300)
@@ -46,11 +58,34 @@ export class Failover{
     this.monitor.clear('ha:'+key,text)
     this.monitor.save();void this.monitor.flush()
   }
+  bindCommits(){
+    const m=this.main
+    this.progress={received:0,confirmed:0,lastCommit:0,latency:0,copying:false}
+    m.child.on('message',event=>{
+      if(event.type!=='commit'||m!==this.main||m.dead)return
+      this.progress.received++
+      this.progress.lastCommit=event.at
+      this.wake()
+    })
+  }
+  wake(){
+    if(this.queue||this.closing||this.paused||this.d.isolated||!this.d.enabled||this.phase!=='running')return
+    this.queue=setTimeout(()=>{
+      this.queue=null
+      if(this.closing||this.paused||this.d.isolated||!this.d.enabled||this.phase!=='running'||this.main?.dead||this.main?.offline)return
+      if(this.busy||this.probing)return this.wake()
+      if(this.progress.received<=this.progress.confirmed)return
+      this.probing=this.sync().catch(e=>this.syncError(e)).finally(()=>{this.probing=null})
+    },55)
+  }
+  payments(locked){
+    if(this.main?.child.connected)this.main.child.send({type:'ledger',locked},()=>{})
+  }
   status(){
     const d=this.d,r=d.replica
     const alerts=this.monitor.d.incidents.filter(e=>e.key.startsWith('ha:'))
     const ids=new Set(alerts.map(e=>e.id))
-    return {enabled:d.enabled,auto:d.auto,active:d.active,epoch:d.epoch,standby:opposite(d.active),
+    return {progress:this.progress,paused:!!this.paused,ledgerLocked:!!d.isolated,repairs:d.repairs||[],enabled:d.enabled,auto:d.auto,active:d.active,epoch:d.epoch,standby:opposite(d.active),
       phase:this.phase,now:Date.now(),busy:this.busy||this.probing&&'健康探测中'||'',port:this.gateway.port,
       online:!!this.gateway.route&&!this.main?.dead&&!this.main?.offline,
       watching:!!this.agent&&!this.agent.dead,failures:this.failures,lastProbe:this.lastProbe,heartbeat:this.heartbeat,
@@ -92,14 +127,15 @@ export class Failover{
     this.phase='starting'
     this.agent=standby()
     try{
-      this.main=await primary(d.active,this.dir(d.active),port,this.agent)
+      this.main=await primary(d.active,this.dir(d.active),port,this.agent,!!d.isolated)
+      this.bindCommits()
       d.initialized=true;d.enabled=true;d.issue='';this.failures=0
       this.gateway.route=this.main
       this.lastProbe=this.main.initial
       this.heartbeat=this.lastProbe.at
       this.phase='running';this.problem=''
       this.log('启动双机演练','节点 '+d.active+' 接单，固定入口 '+port,who)
-      if(!d.isolated)await this.sync().catch(e=>this.syncError(e))
+      if(!d.isolated&&!this.paused)await this.sync().catch(e=>this.syncError(e))
       this.clear('guard','演练服务恢复')
       clearInterval(this.timer)
       this.timer=setInterval(()=>this.pulse(),2000)
@@ -112,6 +148,7 @@ export class Failover{
     }
   }
   async stop(who,quit=false){
+    clearTimeout(this.queue);this.queue=null;this.paused=false
     clearInterval(this.timer)
     this.gateway.close()
     await Promise.all([halt(this.main),halt(this.agent)])
@@ -131,6 +168,11 @@ export class Failover{
   }
   syncError(e){
     const text=explanation(e)
+    // 健康副本还在时，让持续写入合并为下一批重试，超过安全时限仍要告警。
+    if(text.includes('同步期间有新写入')&&this.d.replica&&Date.now()-this.d.replica.at<maxAge){
+      this.wake()
+      return
+    }
     if(this.problem!==text)this.log('同步失败',text)
     this.problem=text
     this.alert('sync','副本同步失败',text)
@@ -139,7 +181,15 @@ export class Failover{
     const d=this.d,name=opposite(d.active)
     insist(!d.isolated,'原节点尚未恢复核对')
     if(!offline)insist(this.main&&!this.main.dead&&!this.main.offline,'主机不可用')
-    const r=await this.agent.call('copy',{source:this.fileOf(d.active),target:this.dir(name),expected:d.replica})
+    const seq=this.progress?.received||0,time=this.progress?.lastCommit
+    if(this.progress)this.progress.copying=true
+    let r
+    try{r=await this.agent.call('copy',{source:this.fileOf(d.active),target:this.dir(name),expected:d.replica})}
+    finally{if(this.progress)this.progress.copying=false}
+    if(this.progress&&seq>this.progress.confirmed){
+      this.progress.confirmed=seq
+      this.progress.latency=Math.max(0,r.at-time)
+    }
     d.replica=r
     if(r.written)d.written=r.at
     if(who)this.log('手动同步',d.active+' → '+name+' · '+Object.keys(r.tables).length+' 张表校验通过',who)
@@ -176,7 +226,7 @@ export class Failover{
     if(rows.every(x=>x.ok)&&dbOk){
       if(this.failures){this.log('探测恢复','节点 '+d.active+' 在接管前恢复');this.clear('down','原主机已恢复')}
       this.failures=0
-      if(!d.isolated)await this.sync().catch(e=>this.syncError(e))
+      if(!d.isolated&&!this.paused)await this.sync().catch(e=>this.syncError(e))
       return
     }
     if(++this.failures===1){
@@ -204,10 +254,18 @@ export class Failover{
     else insist(Date.now()-d.replica.at<=maxAge,'切换等待超过副本允许时限')
     const base=d.replica
     await this.agent.call('verify',{file:this.fileOf(next),expected:base})
+    // 在新主机首次写入前，冻结一份两端共有的快照，作为恢复时的比较基准。
+    const checkpoint='base-'+randomUUID()+'.sqlite'
+    copyFileSync(this.fileOf(next),join(this.root,checkpoint),constants.COPYFILE_EXCL)
+    await this.agent.call('verify',{file:join(this.root,checkpoint),expected:base})
+    d.checkpoint=checkpoint
+    this.paused=false
     d.isolated=old;d.baseline=base;d.replica=null;d.checked=null
     d.active=next;d.epoch++;d.issue='';d.switchedAt=Date.now()
     this.save()
-    this.main=await primary(next,this.dir(next),this.gateway.port,this.agent)
+    if(!planned)await this.agent.call('reserve',{file:this.fileOf(next)})
+    this.main=await primary(next,this.dir(next),this.gateway.port,this.agent,true)
+    this.bindCommits()
     this.gateway.route=this.main
     this.phase='running';this.failures=0;this.problem='';this.lastProbe=this.main.initial
     this.heartbeat=this.lastProbe.at
@@ -220,7 +278,7 @@ export class Failover{
     if(planned)await this.rejoin(who,false).catch(e=>this.syncError(e))
     else this.alert('isolated','当前为单机运行','请恢复 '+old+' 机并执行数据核对，核对前禁止再次切换')
   }
-  async rejoin(who,approved){
+  async rejoin(who,approved,a={}){
     const d=this.d,old=d.isolated
     insist(old&&d.baseline,'没有待恢复的节点')
     insist(this.phase==='running'&&!this.main?.dead&&!this.main?.offline,'当前主机不可用，不能重建')
@@ -231,8 +289,24 @@ export class Failover{
     const diff=changed(d.baseline,former)
     const drift=changed(former,source)
     const oldDir=d.dirs[old]
-    const report=d.checked={at:Date.now(),old,active:d.active,diff,drift,base:d.baseline.books,former:former?.books||[],current:source.books,retained:old+'/'+oldDir,ok:false}
-    if(!approved&&(!former||former.hash!==d.baseline.hash)){
+    const report={at:Date.now(),old,active:d.active,diff,drift,base:d.baseline.books,former:former?.books||[],current:source.books,retained:old+'/'+oldDir,ok:false}
+    let resultPlan
+    if(!approved&&former&&former.hash!==d.baseline.hash&&/^base-[a-f0-9-]+\.sqlite$/.test(d.checkpoint||'')){
+      const token=a.action==='resolve'?a.token:undefined
+      if(a.action==='resolve')insist(token&&a.choices&&typeof a.choices==='object','请确认差异选择')
+      try{
+        await this.gateway.drain()
+        resultPlan=await this.agent.call('merge',{base:join(this.root,d.checkpoint),former:this.fileOf(old),active:this.fileOf(d.active),
+          baselineHash:d.baseline.hash,oldHash:former.hash,epoch:d.epoch,token,choices:a.choices,who})
+      }finally{if(!this.main.dead)this.gateway.route=this.main}
+      report.plan=resultPlan;d.checked=report
+      d.repairs??=[]
+      d.repairs=[resultPlan,...d.repairs.filter(x=>x.epoch!==d.epoch)].slice(0,12)
+      if(resultPlan.applied)this.log(resultPlan.repeated?'跳过重复补齐':token?'人工处理差异':'自动补齐',
+        '补齐 '+resultPlan.filled+' 项 · 已存在 '+resultPlan.skipped+' 项 · 人工选择 '+resultPlan.conflicts+' 项',who)
+    }
+    d.checked=report
+    if(!approved&&!resultPlan?.applied&&(!former||former.hash!==d.baseline.hash)){
       report.conflict=true
       this.log('发现分歧',old+' 与接管基线不同，已隔离原库。'+(former?'涉及 '+diff.length+' 张表':'原库无法完整读取'),who)
       this.alert('conflict','旧主机数据待核实','检测到未同步变化或损坏，保留旧库，等待店主处理')
@@ -247,6 +321,13 @@ export class Failover{
     report.ok=true;report.current=result.books;report.tables=Object.keys(result.tables).length
     report.manual=approved
     d.isolated=null;d.baseline=null
+    this.payments(false)
+    if(this.progress)this.progress.confirmed=this.progress.received
+    if(approved&&d.repairs?.[0]?.epoch===d.epoch){
+      const previous=d.repairs[0]
+      Object.assign(previous,{kept:true,by:who,decidedAt:Date.now()})
+      this.log('人工保留当前主机','保留旧库待查，未补入旧机差异',who)
+    }
     this.log('核对完成',old+' 以备机身份重新加入，'+report.tables+' 张表一致，旧库保留于 '+report.retained,who)
     this.clear('conflict','保留原库并以当前主机完成重建')
     this.clear('isolated','恢复核对完成，双机同步已恢复')
@@ -270,7 +351,13 @@ export class Failover{
         d.auto=a.auto;this.log('调整策略','自动接管'+(d.auto?'已开启':'已关闭'),who)
       }else{
         insist(d.enabled&&this.phase==='running','请先启动演练并确认节点状态')
-        if(a.action==='sync'){
+        if(a.action==='pause'){
+          insist(!d.isolated&&this.main&&!this.main.dead&&typeof a.paused==='boolean','当前不可调整同步')
+          if(a.paused)await this.sync()
+          this.paused=a.paused
+          this.log(this.paused?'暂停复制':'恢复复制','仅限本次演练，服务重启自动恢复',who)
+          if(!this.paused)await this.sync(who)
+        }else if(a.action==='sync'){
           try{await this.sync(who)}catch(e){this.syncError(e);throw e}
         }else if(a.action==='repair'){
           insist(!d.isolated&&this.problem&&a.confirm==='重建备机','请确认重建备机')
@@ -300,9 +387,10 @@ export class Failover{
             else this.block(e)
             throw e
           }
-        }else if(a.action==='recover'||a.action==='rebuild'){
+        }else if(a.action==='recover'||a.action==='rebuild'||a.action==='resolve'){
+          if(a.action==='resolve')insist(d.checked?.plan&&!d.checked.plan.applied&&d.checked.plan.token===a.token,'差异记录已过期，请重新核对')
           if(a.action==='rebuild')insist(d.checked?.conflict&&a.confirm==='保留原库并重建'&&a.checked===d.checked.at,'请核对原库分歧后确认重建')
-          await this.rejoin(who,a.action==='rebuild')
+          await this.rejoin(who,a.action==='rebuild',a)
         }else if(a.action==='reconnect'){
           insist(d.issue==='network'&&!this.main.dead,'当前没有可恢复的网络中断')
           this.main.child.send({type:'network',blocked:false},()=>{})

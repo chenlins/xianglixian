@@ -1,8 +1,10 @@
 const labSecret=process.send&&process.env.XLX_LAB_SECRET
-let labOffline=false
+const pairMode=!!labSecret&&process.env.XLX_LAB_STRICT==='1'
+let labOffline=false,ledgerLocked=!!labSecret&&process.env.XLX_LAB_LEDGER_LOCK==='1'
+const lockedMessage='接管后正在核对微信交易，已暂停新的收退款，请勿重复提交'
 if(labSecret){
   process.on('disconnect',()=>process.exit(0))
-  process.on('message',m=>{if(m.type==='network')labOffline=m.blocked===true})
+  process.on('message',m=>{if(m.type==='network')labOffline=m.blocked===true;if(m.type==='ledger')ledgerLocked=m.locked===true})
 }
 const managed=process.env.XLX_SUPERVISED==='1'&&!!process.send
 import {Recovery,explanation} from './recovery.mjs'
@@ -55,6 +57,7 @@ const folder=resolve(process.env.XLX_DATA||resolve(root,'data'))
 mkdirSync(folder,{recursive:true})
 const maps=amap(folder)
 const db=new DatabaseSync(resolve(folder,'shop.sqlite'))
+if(pairMode)db.exec('PRAGMA synchronous=FULL')
 db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000; CREATE TABLE IF NOT EXISTS books (id TEXT PRIMARY KEY, rev INTEGER NOT NULL, body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS history (id TEXT, rev INTEGER, body TEXT, savedAt TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(id,rev))')
 const init=db.prepare('INSERT OR IGNORE INTO books VALUES (?,0,?)')
 init.run('demo',JSON.stringify(demo()))
@@ -126,13 +129,19 @@ const tracking=drivers(db,snapshot,staffDB.log,(id,t,rev)=>write(id,{op:'trip',a
   Date.now,(id,d,a,rev)=>write(id,{op:'motor',action:'receipt',id:a.bill,p:{status:a.status,note:a.note},rev,[motorInternal]:d.id,[driverActor]:'配送司机 · '+d.name},'admin',true,tickSymbol),
   (id,a,label)=>write(id,{...a,[driverActor]:'配送司机 · '+label},'admin',true,tickSymbol))
 tracking.purge()
-setInterval(()=>{try{tracking.purge()}catch{console.error('配送资料定时清理失败')}},3600000).unref()
+if(!pairMode)setInterval(()=>{try{tracking.purge()}catch{console.error('配送资料定时清理失败')}},3600000).unref()
 if(process.env.XLX_CLOUD==='live'){
   const settings=readSettings(folder)
   if(!settings.live||!settings.secret||!process.env.XLX_PAY_FILE||process.env.XLX_PAY_LIVE!=='enabled'||process.env.XLX_PAY_DEMO!=='off')throw Error('正式云端必须启用真实微信登录与支付并禁用模拟通道')
 }
 const pay=payments({sql:db,read:snapshot,sweep,port:(labSecret?Number(process.env.XLX_LAB_GATE):port)+3,audit:staffDB.log,
   write:(id,action,confirmation)=>write(id,action,'admin',false,tickSymbol,null,confirmation),
+  // 本机模拟回调在同一写入批次内走原验证器，避免回调再次进入正在等待的请求队列。
+  transport:pairMode?async(url,packet)=>{
+    const kind=new URL(url).pathname.split('/').pop()
+    pay.notified(kind,packet.headers,packet.body)
+    return {ok:true}
+  }:fetch,
   simulationOn:process.env.XLX_PAY_DEMO!=='off',
   liveFile:process.env.XLX_PAY_LIVE==='enabled'?process.env.XLX_PAY_FILE:null,
   appId:()=>readSettings(folder).appid})
@@ -141,11 +150,21 @@ const messages=notices(db,id=>adminView(id).db,{
   deliver:trialSender(()=>readSettings(folder)),busy:pay.refundPending
 })
 const emitNotices=()=>messages.tick().catch(()=>console.error('通知队列暂不可用，稍后重试'))
-const noticeTimer=setInterval(emitNotices,2000)
-noticeTimer.unref()
-const settle=()=>pay.tick().catch(()=>console.error('微信交易核对任务未完成，将自动重试'))
-setInterval(settle,4000).unref()
-setImmediate(settle)
+const noticeTimer=pairMode?null:setInterval(emitNotices,2000)
+noticeTimer?.unref()
+if(labSecret&&!pairMode){
+  // 已提交写入合并成短批。仅发送变更信号，数据库仍由独立进程读取一致快照。
+  const readChanges=db.prepare('SELECT total_changes() AS n')
+  let seen=readChanges.get().n
+  setInterval(()=>{
+    if(db.isTransaction||!process.connected)return
+    const n=readChanges.get().n
+    if(n!==seen){seen=n;process.send({type:'commit',at:Date.now()},()=>{})}
+  },80).unref()
+}
+const settle=()=>!ledgerLocked&&pay.tick().catch(()=>console.error('微信交易核对任务未完成，将自动重试'))
+if(!pairMode)setInterval(settle,4000).unref()
+if(!pairMode)setImmediate(settle)
 function sweep(id){
   const state=snapshot(id)
   if(due(state.db))write(id,{op:'campaign',action:'tick',rev:state.rev},'admin',false,tickSymbol)
@@ -161,15 +180,24 @@ function sweepAll(){
   for(const {id} of org.all())try{sweep(id)}catch(e){console.error('截单或提货提醒失败，将重试',e.message)}
 }
 sweepAll()
-setInterval(sweepAll,5000).unref()
+if(!pairMode)setInterval(sweepAll,5000).unref()
 function runDaily(){
   try{demand.tick()}catch(e){console.error('销量预测失败，下一分钟重试',e.message)}
   try{care.tick()}catch(e){console.error('客户维护清单生成失败，下一分钟重试',e.message)}
   try{daily.tick()}catch(e){console.error('经营日报生成失败，下一分钟重试',e.message)}
 }
 runDaily()
-const dailyTimer=setInterval(runDaily,60000)
-dailyTimer.unref()
+const dailyTimer=pairMode?null:setInterval(runDaily,60000)
+dailyTimer?.unref()
+// 强一致演练中的定时写入也通过监督进程队列。避免任务在业务快照之间自行提交。
+let lastDaily=Date.now(),lastPurge=Date.now()
+async function pairClock(){
+  await settle()
+  sweepAll()
+  await emitNotices()
+  if(Date.now()-lastDaily>=60000){runDaily();lastDaily=Date.now()}
+  if(Date.now()-lastPurge>=3600000){tracking.purge();lastPurge=Date.now()}
+}
 function write(id,a,role,mini=false,internal,user,confirmation){
   if(!org.known(id))throw Error('公司不存在')
   const companyKey=store=>keyFor(store,id)
@@ -339,13 +367,15 @@ function write(id,a,role,mini=false,internal,user,confirmation){
         }
         change(book,a,true)
         if(optimizing&&a.op==='product')logPrice(book,a.mark)
+        if(ledgerLocked&&['refund','service','returnItems','settleWeight','cancel','cancelFamily'].includes(a.op))throw Error(lockedMessage)
         const queued=pay.intercept(id,a,originView.db,book,actor,confirmation)
+        if(ledgerLocked&&queued)throw Error(lockedMessage)
         if(queued){
           db.exec('COMMIT')
-          setImmediate(settle)
+          if(!pairMode)setImmediate(settle)
           return {...visible(id,user),paymentPending:true}
         }
-        if(a.op==='weigh'&&a.delta<0)setImmediate(settle)
+        if(!pairMode&&a.op==='weigh'&&a.delta<0)setImmediate(settle)
         const arrival=(a.lossId||a.op==='lossBatch')&&originView.db.orders.find(o=>o.id===a.id)?.arrived
         reconcile(book,before)
         if(arrival&&book.orders.find(o=>o.id===a.id)?.status==='packed')book.orders.find(o=>o.id===a.id).arrived=arrival
@@ -404,7 +434,7 @@ files['/stock.js']='stock.js'
 files['/stock.css']='stock.css'
 files['/customers.js']='customers.js'
 files['/customers.css']='customers.css'
-const wechat=miniAPI(()=>readSettings(folder),write,fetch,pay,org.known,(book,a,who)=>{sweep(book);const data=tracking.mini(book,a,who);if(a.op==='finish')sweep(book);return data},messages.customer)
+const wechat=miniAPI(()=>readSettings(folder),write,fetch,{...pay,mini(...args){if(ledgerLocked)throw Object.assign(Error(lockedMessage),{status:409});return pay.mini(...args)}},org.known,(book,a,who)=>{sweep(book);const data=tracking.mini(book,a,who);if(a.op==='finish')sweep(book);return data},messages.customer)
 const ports={admin:port,customer:port+1,store:port+2,wechat:port+3}
 const runKey=randomUUID()
 const types={html:'text/html',css:'text/css',js:'text/javascript',svg:'image/svg+xml',png:'image/png'}
@@ -487,6 +517,7 @@ function serve(role){
         res.setHeader('Connection','close')
         return json({error:'站点切换中，请稍后再试'},503)
       }
+      if(pairMode&&role==='admin'&&req.url==='/_ha-clock'&&req.method==='POST'){await pairClock();return json({ok:true})}
       const catalog=/^\/companies\/(demo|live)$/.exec(req.url)
       if(role!=='admin'&&catalog&&req.method==='GET'){
         if(process.env.XLX_CLOUD==='live'&&catalog[1]!=='live')return json({error:'仅提供正式公司'},403)
@@ -502,6 +533,7 @@ function serve(role){
             if((size+=part.length)>65536)return json({code:'FAIL'},413)
             chunks.push(part)
           }
+          if(ledgerLocked)return json({code:'FAIL',message:lockedMessage},503)
           try{
             pay.notified(callback[1],req.headers,Buffer.concat(chunks).toString('utf8'))
             res.writeHead(204);return res.end()
@@ -671,6 +703,7 @@ function serve(role){
         if(paymentPath){
           const a=await body(),actor=current()
           staffDB.owner(actor)
+          if(ledgerLocked&&a.action!=='list')return json({error:lockedMessage},409)
           return json(await pay.admin(paymentPath[1],a,actor))
         }
         const actor=current()
