@@ -1,0 +1,23 @@
+.chatPage{height:100vh;background:#f4f7f6;display:flex;flex-direction:column;font-size:28rpx}
+.chatBar{background:white;padding:20rpx 30rpx;border-bottom:1rpx solid #e4ebe6}
+.chatScroll{flex:1;min-height:0;height:0}
+.chatBody{padding:26rpx 28rpx}
+.welcome{padding:26rpx;background:white;border-radius:22rpx}
+.welcome .muted{margin-top:8rpx}
+.lineMsg{margin-top:24rpx;display:flex;flex-direction:column;align-items:flex-start}
+.stamp{color:#657a72;font-size:22rpx;margin-bottom:8rpx}
+.talk{max-width:92%;padding:18rpx 24rpx;background:white;line-height:1.7;border-radius:5rpx 22rpx 22rpx;white-space:pre-wrap;word-break:break-all}
+.lineMsg.customer{align-items:flex-end}
+.customer .talk{background:#08785f;color:#fff;border-radius:22rpx 5rpx 22rpx 22rpx}
+.lineMsg.system{align-items:center;text-align:center}
+.system .talk{font-size:24rpx;background:transparent;color:#48695e}
+.edge{height:12rpx}
+.chatFoot{padding:20rpx 26rpx calc(22rpx + env(safe-area-inset-bottom));background:#fff;border-top:1rpx solid #e4ebe6}
+.context{font-size:25rpx;color:#446056;background:#f3f7f5;border-radius:12rpx;padding:12rpx 18rpx;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.quick{display:flex;flex-wrap:wrap;margin-top:10rpx}
+.chip{font-size:23rpx;color:#116e58;border:1rpx solid #d4e8df;border-radius:24rpx;padding:8rpx 16rpx;margin:6rpx 8rpx 4rpx 0}
+.compose{margin-top:16rpx;gap:14rpx}
+.compose input{flex:1;min-width:0;background:#f3f7f5;padding:0 18rpx;height:80rpx;border-radius:12rpx;font-size:27rpx}
+.compose button{flex-shrink:0;width:134rpx;margin:0}
+.earlier{text-align:center}
+

@@ -1,0 +1,31 @@
+<view class="page">
+  <view class="heading">{{store?'到货异常':'售后申请'}}</view>
+  <view class="warning" wx:if="{{error}}" bindtap="refresh">{{error}} · 重试</view>
+  <block wx:if="{{order}}">
+    <view class="muted">{{order.no}} · {{order.customer}} · {{order.date}}</view>
+    <view class="box spaced">{{store?'异常解决前，这张订单暂停确认到货和核销。':'按实际涉及的数量填写。申请提交后，由商家核实并办理。'}}</view>
+    <view class="card" wx:for="{{history}}" wx:key="id">
+      <view class="between"><text class="strong">{{item.kind}} #{{item.id}}</text><text class="tag {{item.active?'packed':'done'}}">{{item.label}}</text></view>
+      <view class="muted gap">{{item.product}}</view>
+      <view class="event" wx:for="{{item.events}}" wx:for-item="event" wx:key="idx">
+        <view class="muted">{{event.time}} · {{event.label}}</view><view>{{event.note}}</view>
+      </view>
+      <button wx:if="{{item.state==='open'}}" class="outline full spaced" bindtap="withdraw">撤回申请</button>
+    </view>
+    <view wx:if="{{!open && option}}" class="card">
+      <view class="strong">涉及商品</view>
+      <picker range="{{options}}" range-key="title" value="{{selected}}" bindchange="select">
+        <view class="box gap between"><text>{{option.title}}</text><text>﹀</text></view>
+      </picker>
+      <view class="label">数量（{{option.unit}}）</view>
+      <input class="field" value="{{qty}}" type="digit" data-key="qty" bindinput="field"/>
+      <view class="label">{{store?'异常类型':'期望处理方式'}}</view>
+      <view class="wrap"><button wx:for="{{types}}" wx:key="*this" class="option {{choice===index?'chosen':''}}" bindtap="reason" data-index="{{index}}">{{item}}</button></view>
+      <view class="label">情况说明</view>
+      <textarea class="field description" maxlength="200" data-key="note" value="{{note}}" bindinput="field" placeholder="{{store?'填写到货实数与差异':'例如，开盒发现两枚鸡蛋破损'}}"/>
+      <button class="primary full spaced" bindtap="send" disabled="{{saving}}">{{store?'确认上报':'提交申请'}}</button>
+    </view>
+    <view class="tip" wx:if="{{!option && !history.length}}">当前没有可申请的商品，请返回订单重新核对。</view>
+    <view class="tip">下拉刷新处理进度</view>
+  </block>
+</view>

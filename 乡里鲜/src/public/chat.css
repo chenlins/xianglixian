@@ -1,0 +1,26 @@
+.chatEntry{position:relative}.chatEntry.newReply:after{content:'';width:9px;height:9px;background:#db502d;border-radius:50%;position:absolute;right:-2px;top:-1px;border:1px solid #fff}
+.chatEntry{padding:0 10px;background:#e6f4ee;color:#096c55;border-radius:9px;font-size:14px}
+#panel:has(.chatThread){width:min(510px,100vw)}
+#panel form[data-form=chat] .scroll{background:#f4f7f6;height:clamp(220px,52dvh,510px);padding:16px 18px}
+.chatHead,.chatLine{display:flex;align-items:center;gap:9px}
+.chatHead{justify-content:space-between;color:#086c54;font-size:14px;font-weight:600}
+.chatHead button{min-height:30px}.chatHead button:disabled{display:none}
+.chatThread{display:flex;flex-direction:column;gap:14px}
+.chatWelcome{background:white;border-radius:12px;padding:15px;border:1px solid #e4ece7}
+.chatWelcome p{margin-top:5px;font-size:13px}
+.msg{align-self:flex-start;max-width:91%;min-width:0}
+.msg small{display:block;font-size:12px;margin:0 0 4px 2px}
+.msg>div{white-space:pre-wrap;background:white;border-radius:3px 13px 13px;padding:10px 14px;line-height:1.68;font-size:14px}
+.msg.customer{align-self:flex-end}.msg.customer small{text-align:right}
+.msg.customer>div{background:#09775f;color:white;border-radius:13px 3px 13px 13px}
+.msg.system{align-self:center;text-align:center;font-size:13px;color:#586e65}
+.msg.system>div{background:none;padding:0;font-size:13px}
+.chatLine input{flex:1;min-width:0;height:43px}
+.chatLine .solid{min-height:43px}
+.chatQuick{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.chatQuick[hidden]{display:none}
+.chatQuick button{font-size:12px;color:#116e58;border:1px solid #d4e8df;border-radius:14px;font-weight:500;min-height:27px;padding:0 9px}
+#chatScope{margin:4px 0 6px;width:100%;font-size:13px;height:34px;padding:0 8px;border:1px solid #dae6e1;border-radius:7px;background:#fff}
+@media(max-width:530px){.shopRefresh{display:none!important}.chatEntry{padding:0 7px}.chatQuick{margin:5px 0 9px}.chatQuick button{font-size:12px;padding:0 7px}.chatLine input{font-size:14px}}
+@media(max-width:355px){.customer .tools .edition{display:none}}
+

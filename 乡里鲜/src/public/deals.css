@@ -1,0 +1,16 @@
+.mkIntro{background:#edf7f2;border-radius:12px;margin:0 20px 22px;padding:24px;color:#285548}
+.mkIntro .actions,.mkTabs,#mkActions{flex-wrap:wrap}
+.mkIntro h2{margin:0}
+.mkIntro p{margin:7px 0 16px;color:#507164;line-height:1.6}
+.mkTable small{display:block;margin-top:4px;color:var(--sub);font-size:12px}
+.mkTable .mkCopy{white-space:normal;line-height:1.6;min-width:210px}
+.mkTable td{height:70px}
+.mkTable button+button{margin-left:9px}
+.mkLine{display:grid;grid-template-columns:minmax(0,1fr) 78px 44px;gap:8px;margin-top:10px}
+#mkOff{display:grid;gap:10px}
+.mkNotes,.mkAlert{padding:14px 17px;border-radius:9px;margin:12px 0;line-height:1.65;font-size:13px;background:#f0f8f3;color:#146653}
+.mkNotes summary{cursor:pointer;font-weight:600}
+.mkAlert{color:#985227;background:#fff4e8;margin:0}
+@media(max-width:700px){.mkTabs button,#mkActions button{padding-inline:9px}.mkLine{grid-template-columns:minmax(0,1fr) 60px 40px}}
+
+@media(max-width:700px){.pagehead>.actions:has(#mkActions){width:100%;min-width:0}#mkActions{width:100%;display:grid;grid-template-columns:1fr 1fr}.mkTabs{max-width:100%;display:grid;grid-template-columns:1fr 1fr;width:100%}.mkTabs button{justify-content:center}}

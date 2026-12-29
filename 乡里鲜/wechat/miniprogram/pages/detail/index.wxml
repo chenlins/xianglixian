@@ -1,0 +1,74 @@
+<import src="../../shared.wxml"/>
+<template wx:if="{{!signed}}" is="signin" data="{{testable,label,loginText}}"/>
+<view wx:else class="page">
+ <view wx:if="{{error}}" class="warning" bindtap="refresh">{{error}} · 点此重试</view>
+ <block wx:if="{{o}}">
+  <view wx:if="{{!live}}" class="between box spaced" bindtap="openNotices"><text class="strong">微信订单通知</text><text class="link">订阅提醒 · 收件箱 ›</text></view>
+  <view class="between"><view class="heading">{{o.blocked?'暂缓交付':o.label}}</view><text class="edition">{{label}}</text></view>
+  <view class="muted" wx:if="{{!o.qualityNotice}}">{{tip}}</view>
+  <view class="warning" wx:if="{{o.qualityNotice}}">{{o.qualityNotice}}</view>
+  <view class="card" wx:if="{{o.trace.length}}"><view class="strong">商品溯源</view><view wx:for="{{o.trace}}" wx:key="*this" class="muted gap">{{item}}</view></view>
+  <view class="card" wx:if="{{o.pickup.canAsk}}">
+    <view class="strong">申请改约 · 等门店或商家确认后再出发</view>
+    <view class="between spaced">
+      <picker mode="date" data-key="planDay" bindchange="planField"><view class="calendar">{{planDay||'选择日期'}} ﹀</view></picker>
+      <picker mode="time" data-key="planTime" bindchange="planField"><view class="calendar">{{planTime||'最晚时间'}} ﹀</view></picker>
+    </view>
+    <button class="primary full spaced" bindtap="askTime">提交改约申请</button>
+  </view>
+  <text class="serviceEntry" bindtap="openChat" data-order="{{o.id}}">咨询这笔订单</text>
+  <view class="progress" wx:if="{{stage>=0}}"><text wx:for="{{phases}}" wx:key="*this" class="{{stage>=index?'passed':''}}">{{item}}</text></view>
+  <view class="card" wx:if="{{o.dealText}}">{{o.dealText}}</view>
+  <view class="card" wx:if="{{o.weight}}">
+    <view class="between"><text class="strong">称重结算</text><text class="price">{{o.weight.heading}}</text></view>
+    <view wx:for="{{o.weight.details}}" wx:key="index" class="gap">{{item}}</view>
+    <view wx:if="{{o.weight.at}}" class="muted gap">结清差额后安排分货，包装按原预订数量计算。</view>
+  </view>
+  <view class="card" wx:if="{{o.wepay}}">
+    <view class="between"><view class="strong">{{o.wepay.mode==='mock'?'微信支付演练':'微信支付'}}</view><text class="price">{{o.wepay.supplement?'应补 '+o.payText:o.amount}}</text></view>
+    <view class="muted gap" wx:if="{{o.wepay.mode==='mock'}}">仅演示账本，不扣真钱，不产生真实退款。</view>
+    <view class="warning" wx:if="{{o.wepay.refund}}">原路退款 {{o.wepay.refundText}} 处理中，请勿重复申请。</view>
+    <view wx:elif="{{o.wepay.status==='reversed'||o.wepay.status==='reverse'}}" class="warning">订单已无法履约，{{o.wepay.status==='reversed'?'款项已原路退回':'正在冲退，请联系商家核实'}}。</view>
+    <view wx:elif="{{o.wepay.status==='review'}}" class="warning">交易待复核，请联系商家，勿重复付款。</view>
+    <view wx:elif="{{(o.status==='unpaid'||o.wepay.supplement) && o.wepay.status==='wait'}}" class="muted gap">支付单已创建。如已付款，请先查询结果。</view>
+    <view wx:elif="{{(o.status==='unpaid'||o.wepay.supplement) && !o.wepay.available}}" class="warning">付款待核实，请联系商家。</view>
+    <button wx:if="{{(o.status==='unpaid'||o.wepay.supplement) && o.wepay.available}}" class="primary full spaced" bindtap="pay" disabled="{{paying}}" loading="{{paying}}">{{o.wepay.supplement?(o.wepay.mode==='mock'?'模拟补款':'微信补款'):(o.wepay.mode==='mock'?'模拟支付':'微信支付')}} {{o.payText}}</button>
+    <button wx:if="{{o.wepay.status==='wait'}}" class="outline full gap" bindtap="checkPay">查询支付结果</button>
+    <view class="muted gap" wx:if="{{o.wepay.number}}">支付单 {{o.wepay.number}}</view>
+  </view>
+  <view class="card ticket" wx:if="{{o.png && stage>0}}">
+    <view class="strong">提货二维码</view>
+    <image class="qr" src="{{o.png}}" mode="aspectFit" show-menu-by-longpress="{{false}}"/>
+    <view class="digits" wx:if="{{o.code}}">{{o.code}}</view>
+    <view class="muted">{{o.code?'无法扫码时可报上方六位提货码':'已生成 · 到货后方可核销'}}</view>
+    <view wx:if="{{demo}}" class="link gap" bindtap="copy">复制扫码内容（仅模拟器测试）</view>
+  </view>
+  <view class="card">
+    <view class="strong">{{o.store}} · {{o.pickupDay||o.date}} 自提</view>
+    <view class="muted gap">{{o.address}} · {{o.name}}</view>
+    <view wx:if="{{o.location}}" class="link gap" bindtap="navigateStore">导航到门店 ›</view>
+    <view wx:if="{{o.eta || o.driveHint}}" class="muted gap">{{o.eta || o.driveHint}} · 以到店通知为准</view>
+    <template is="lines" data="{{lines:o.lines}}"/>
+    <view class="between" wx:if="{{o.returned}}"><text>{{o.pending?'待退款':'累计退款'}}</text><text>{{o.refund}}</text></view>
+    <view class="between"><text>{{o.amountLabel}}</text><text class="price">{{o.wepay.supplement?'应补 '+o.payText:o.amount}}</text></view>
+    <view class="muted spaced">{{o.no}} {{o.promoLabel||''}} {{o.dispatch||''}}</view>
+  </view>
+  <view class="card" wx:if="{{o.options.length || o.requests.length || o.losses.length || o.lossOptions.length}}">
+    <view class="between" wx:if="{{o.requests.length}}"><view class="strong">{{o.requests[0].kind}}</view><text class="tag">{{o.requests[0].label}}</text></view>
+    <view class="muted gap" wx:if="{{o.requests.length}}">{{o.requests[0].events[o.requests[0].events.length-1].note}}</view>
+    <view wx:for="{{o.lossGroups}}" wx:key="id" class="strong gap">{{item.text}}</view>
+    <view wx:for="{{o.losses}}" wx:key="id" class="box gap">
+      <view class="strong">{{item.text}}</view>
+      <view class="muted gap">{{item.at}}　{{item.reply}}</view>
+    </view>
+    <button class="outline full gap" wx:if="{{o.lossOptions.length}}" bindtap="lossReport">拍照上报配送货损</button>
+    <button class="outline full gap" wx:if="{{o.options.length || o.requests.length}}" bindtap="issue">{{o.requests.length?'售后进度与申请':'申请售后'}}</button>
+  </view>
+  <view wx:if="{{o.history.length}}" class="card"><view class="strong">售后记录</view><view class="row" wx:for="{{o.history}}" wx:key="index">{{item.date}} · {{item.type}} · {{item.status}} {{item.amountText}}</view></view>
+  <view class="between spaced">
+    <button class="outline" bindtap="all">全部订单</button>
+    <button wx:if="{{o.status==='unpaid'}}" class="outline" bindtap="cancel">取消预订</button>
+    <button wx:if="{{!o.groupId && (stage===4 || stage===-1)}}" class="primary" bindtap="again">再买一次</button>
+  </view>
+ </block>
+</view>

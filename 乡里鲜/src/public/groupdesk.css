@@ -1,0 +1,15 @@
+.groupDesk .bar{flex-wrap:wrap;gap:12px}
+.groupDesk p{margin:12px 20px;color:#52655e;line-height:1.7;overflow-wrap:anywhere}
+.groupDesk progress{display:block;height:6px;width:98px;accent-color:#17815d;margin-top:6px}
+.groupDesk .blank{gap:8px;display:flex;align-items:center;flex-direction:column}
+.gMetrics{display:grid;grid-template-columns:repeat(4,1fr);padding:20px;gap:16px;border-block:1px solid #e9efea;color:#62756d}
+.gMetrics b{display:block;font-size:21px;color:#193b30;margin-top:6px}
+.gFields,.gRow,.gStores{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px}
+.gStores label{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+.gStores input{width:16px;height:16px;accent-color:#17815d}
+.gRow{grid-template-columns:minmax(0,2fr) 1fr 1fr 65px auto;align-items:center}
+.gRow input,.gFields input,.gRow select,.gFields select{width:100%;min-width:0}
+.gRow label,.gFields label{margin:0;min-width:0}
+.gHead{color:#62756d;grid-template-columns:2fr 1fr 1fr 65px 56px}
+.gRow .gPre{display:flex;align-items:center;gap:4px}.gRow .gPre input{width:16px;accent-color:#17815d}.gPre span{display:none}
+@media(max-width:760px){.gFields,.gStores,.gMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}.gRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.gRow select{grid-column:1/-1}.gHead{display:none}.gRow label:not(.gPre):before{content:'供应上限'}.gPre span{display:inline}.gRow button{grid-column:3}.gRow{border-bottom:1px solid #dee9e4;padding-bottom:12px}.gFields label:has([type=datetime-local]){grid-column:1/-1}.groupDesk .tabs{overflow:auto}.gMetrics b{font-size:18px}}

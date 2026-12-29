@@ -1,0 +1,10 @@
+services:
+  app:
+    environment:
+      XLX_OFFSITE_DIR: /mnt/xlxmirror
+    volumes:
+      - type: bind
+        source: ${XLX_REMOTE_MOUNT:?请指定已挂载且可写的异地备份目录}
+        target: /mnt/xlxmirror
+        bind:
+          create_host_path: false

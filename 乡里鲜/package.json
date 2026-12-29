@@ -1,0 +1,38 @@
+{
+  "name": "xianglixian-local",
+  "version": "5.8.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/host.mjs",
+    "recovery": "node src/recovery-cli.mjs",
+    "test:failover": "node test/failover-flow.mjs",
+    "test:monitor": "node test/monitor-flow.mjs",
+    "test:recovery": "node test/recovery-flow.mjs",
+    "ports": "node tools/desktop.mjs --ports",
+    "serve": "node tools/desktop.mjs --no-open",
+    "stop": "node tools/desktop.mjs --stop",
+    "test": "node --test test/*.test.mjs",
+    "test:flow": "node test/flow.mjs",
+    "test:pay": "node test/pay-flow.mjs",
+    "test:notice": "node test/notice-flow.mjs",
+    "test:split": "node test/split-loss-flow.mjs",
+    "test:multi": "node test/multi-loss-flow.mjs",
+    "test:loss": "node test/loss-flow.mjs",
+    "test:relay": "node test/relay-flow.mjs",
+    "test:schedule": "node test/schedule-flow.mjs",
+    "test:motor": "node test/motor-flow.mjs",
+    "test:driver": "node test/driver-flow.mjs",
+    "test:routing": "node test/routing-flow.mjs",
+    "test:network": "node test/network-flow.mjs",
+    "test:advisor": "node test/advisor-flow.mjs",
+    "test:family": "node test/family-flow.mjs",
+    "test:partners": "node test/partner-flow.mjs",
+    "test:deals": "node test/deal-flow.mjs",
+    "test:channels": "node test/channel-flow.mjs",
+    "test:weight": "node test/weight-flow.mjs"
+  }
+}

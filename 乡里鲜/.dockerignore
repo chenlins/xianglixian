@@ -1,0 +1,9 @@
+**
+!Dockerfile
+!package.json
+!src/
+!src/**
+**/*.pem
+**/*.key
+**/.env
+**/wechat.json

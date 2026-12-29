@@ -1,0 +1,12 @@
+data/
+node_modules/
+*.log
+/升级备份/
+/wechat/project.private.config.json
+/config/wechat.json
+/config/monitor.json
+/monitor.json
+/backups/
+/offsite-test/
+*.key
+*.sqlite*

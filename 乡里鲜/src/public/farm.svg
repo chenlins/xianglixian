@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 205">
+<defs>
+ <g id="tree"><path d="M0 0V-29" stroke="#83ae94" stroke-width="2"/><path d="M0-47Q-18-7-3-9Q15-5 0-47" fill="#a9cbb8"/><path d="M0-47Q-2-18 0-9Q13-7 0-47" fill="#81ac92"/></g>
+ <g id="farm"><path d="M0 0v-20l16-16 17 16V0Z" fill="#fffaf0"/><path d="M32 0v-21h28V0" fill="#c3d7c3"/><path d="M-4-16l20-23h31l17 21H31L16-34-1-15" fill="#60947a"/><path d="M10 0v-15h12V0m18-9v-6h9v6M12-21v-5h7v5" fill="#60947a"/></g>
+</defs>
+<circle cx="164" cy="64" r="28" fill="#ffe1a4"/>
+<g fill="none" stroke="#88a997" stroke-width="1.5" stroke-linecap="round"><path d="M43 43q5-2 8 3 1-6 8-7m7-9q5-2 7 3 2-5 7-6m7 19q4-3 7 1 0-4 6-6"/></g>
+<path d="M0 89Q27 55 58 71T122 87L172 72Q201 48 250 62V205H0" fill="#e3efe8"/>
+<path d="M0 87Q42 75 81 94T166 99Q227 65 250 74V205H0" fill="#c8e0d0"/>
+<path d="M250 84Q186 75 143 121L250 139" fill="#b3d4c2"/>
+<use href="#tree" transform="translate(169 113) scale(.8)"/><use href="#tree" transform="translate(182 115) scale(1.1)"/>
+<use href="#farm" transform="translate(104 118) scale(.75)"/><use href="#farm" transform="translate(82 123) scale(.56)"/>
+<path d="M0 147Q97 95 250 120V205H0" fill="#a2c7b1"/>
+<path d="M0 121Q80 109 250 187V205H0" fill="#d6e6c6"/>
+<g fill="none" stroke="#fff" stroke-width="1.5" opacity=".8"><path d="M0 129Q94 138 218 205M0 142Q78 153 160 205M0 155Q77 179 101 205M0 177L46 205"/></g>
+<path d="M250 129Q152 117-11 208H250" fill="#84b9a0"/>
+<path d="M250 135Q169 137 38 205H250" fill="#b4d7bb"/>
+<path d="M250 151Q145 160 77 205H250" fill="#70a88e"/>
+<g stroke="#e7f1e8" stroke-width="2" fill="none"><path d="M250 158Q163 175 106 205M250 170Q184 185 149 205M250 185L188 205"/></g>
+<use href="#tree" transform="translate(18 147) scale(1.36)"/><use href="#tree" transform="translate(37 148) scale(.9)"/>
+</svg>

@@ -1,0 +1,142 @@
+<import src="../../shared.wxml"/>
+<view class="between" style="padding:18rpx 32rpx;background:#fff"><text>{{companyName}}</text><text class="link" bindtap="switchCompany">切换公司</text></view>
+<template wx:if="{{!signed}}" is="signin" data="{{testable,label,loginText}}"/>
+<view wx:else class="page market">
+  <view class="between"><view class="flex"><image class="logo" src="/assets/logo.png"/><text class="name">乡里鲜</text></view><view class="flex"><text class="edition">{{label}}</text><text class="serviceEntry" bindtap="openChat">{{newReply?'客服 · 新回复':'客服'}}</text></view></view>
+  <view wx:if="{{error}}" class="warning" bindtap="refresh">{{error}} · 点此重试</view>
+  <block wx:if="{{ready}}">
+  <view wx:if="{{!live}}" class="between box spaced" bindtap="openNotices"><text class="strong">微信订单通知</text><text class="link">订阅提醒 · 收件箱 ›</text></view>
+    <view class="between box spaced" bindtap="family"><view class="strong">定期订购 · 家庭套餐</view><text class="link">按周或按月 ›</text></view>
+    <view class="between gap"><text class="muted">{{promoKind?'推荐入口 · '+promoKind:promoOff?'推广入口已暂停':'门店推荐或活动邀请'}}</text><text class="link" bindtap="scanPromo">扫推广码</text></view>
+    <view wx:if="{{lateCount}}" class="warning" bindtap="overdue">有 {{lateCount}} 笔订单已超时，请联系门店或申请改约 ›</view>
+    <view class="banner">
+      <image class="land" src="/assets/farm.png"/>
+      <picker mode="selector" range="{{stores}}" range-key="name" value="{{storeIndex}}" bindchange="location" disabled="{{!stores.length}}">
+        <view class="muted flex"><image class="micro" src="/assets/pin-on.png"/>自提门店</view>
+        <view class="store-name">{{point ? point.name : '暂无自提门店'}} ﹀</view>
+        <view class="muted">{{point.address || '门店自提'}} · 凭码取货</view>
+      </picker>
+      <picker mode="date" value="{{date}}" start="{{today}}" end="{{end}}" bindchange="dateChange">
+        <view class="calendar flex"><image class="micro" src="/assets/date-on.png"/>{{date===today?'今天 ':''}}{{date}} 自提 ›</view>
+      </picker>
+    </view>
+    <view wx:if="{{point.location}}" class="link gap" bindtap="navigateStore">地图查看自提点 ›</view>
+    <view class="card" wx:if="{{offers.length || tickets.length || bundles.length || programs.length}}">
+      <view class="between"><view class="grow"><view class="strong">优惠与奖励</view><view class="muted gap">可用券 {{choices.length}} 张 · 套餐可用券</view></view><button class="primary" bindtap="wallet">领券 / 我的券</button></view>
+      <view class="box spaced" wx:if="{{invited}}">好友邀请 · {{invited.text}}，提货后发放</view>
+      <view class="row" wx:for="{{bundles}}" wx:key="id">
+        <view class="between"><view class="strong grow">{{item.name}} · {{item.priceText}}</view><button class="outline" bindtap="checkout" data-bundle="{{item.id}}">选套餐</button></view>
+        <view class="muted gap">{{item.text}} · 原价 {{item.originalText}} · 限 {{item.limit}} 份</view>
+      </view>
+      <view class="row" wx:for="{{programs}}" wx:key="id">
+        <view class="between"><text class="strong grow">{{item.name}}</text><button wx:if="{{item.code}}" open-type="share" data-code="{{item.code}}" class="primary">分享邀请</button><button wx:elif="{{item.eligible}}" bindtap="makeLink" data-id="{{item.id}}" class="outline">生成邀请</button></view>
+        <view class="gap">{{item.text}}</view><view class="muted gap">提货后发券 · 满 {{item.threshold}} 可用 · {{item.days}} 天有效 · 已邀请 {{item.count}} / {{item.limit}} 人</view>
+      </view>
+    </view>
+    <view wx:for="{{deals}}" wx:key="id" class="card">
+      <view class="between"><view class="strong grow">{{item.title}}</view><button class="primary" disabled="{{!item.open}}" data-index="{{index}}" bindtap="join">{{item.open?'去参团':'待开团'}}</button></view>
+      <view class="gap">{{item.summary}}</view><view class="muted gap">{{item.open?item.finish+' 截单':item.begin+' 开团'}} · 已收款 {{item.paid}} / {{item.min}} 份</view>
+      <view class="muted">{{item.when}} 起提货 · 每人限 {{item.limit}} 份</view>
+    </view>
+    <view class="between tabs">
+      <scroll-view class="grow scroller" scroll-x><view class="flex"><text wx:for="{{groups}}" wx:key="*this" class="tab {{group===index?'active':''}}" data-index="{{index}}" bindtap="group">{{item}}</text></view></scroll-view>
+      <view class="search flex"><image class="micro" src="/assets/find.png"/><input placeholder="搜索商品" value="{{query}}" bindinput="search"/></view>
+    </view>
+    <view class="grid">
+      <view class="product" wx:for="{{goods}}" wx:key="id" data-id="{{item.id}}" bindtap="select">
+        <template is="photo" data="{{pic:item.pic,size:'big'}}"/>
+        <text wx:if="{{item.selected}}" class="selected">已选</text>
+        <view class="product-name">{{item.name}}</view>
+        <view class="muted caption">{{item.desc}}</view>
+        <view class="between"><view class="price">{{item.unitPrice}}<text class="muted"> / {{item.unit}}</text></view><text wx:if="{{item.specs[0].max}}" class="plus">＋</text><text wx:else class="muted">售罄</text></view>
+      </view>
+    </view>
+    <view class="tip">{{goods.length?'图片仅供参考，请在提交后查看订单支付方式':'暂时没有匹配的商品'}}</view>
+    <view class="dock between">
+      <view class="flex" bindtap="bag"><image class="bagicon" src="/assets/bag-on.png"/><view><view class="bold">{{cart.length?total:'购物袋'}}</view><view class="muted">{{cart.length?'共 '+cart.length+' 种规格':'还没有选购商品'}}</view></view></view>
+      <button class="primary" bindtap="bag">查看购物袋 →</button>
+    </view>
+  </block>
+</view>
+<view class="mask" wx:if="{{panel}}" bindtap="close" catchtouchmove="noop"></view>
+<view class="sheet" wx:if="{{panel}}">
+  <view class="between head"><text class="bold">{{panel==='wallet'?'领券与我的券':panel==='join'?'社区团购':panel==='pick'?'选择规格':panel==='bag'?'购物袋':'确认预订'}}</text><text class="close" bindtap="close">×</text></view>
+  <scroll-view scroll-y class="inside" enhanced="{{true}}">
+    <view class="pad">
+      <block wx:if="{{panel==='wallet'}}">
+        <view class="strong">领券中心</view>
+        <input class="field gap" type="number" maxlength="11" placeholder="请填写下单手机号" value="{{claimPhone}}" data-key="claimPhone" bindinput="field"/>
+        <view wx:for="{{offers}}" wx:key="id" class="row">
+          <view class="between"><text class="strong grow">{{item.name}}</text><button class="outline" bindtap="claim" data-id="{{item.id}}" disabled="{{!item.left}}">{{item.left?'领取':item.claimed?'已领':'已领完'}}</button></view>
+          <view>{{item.text}} {{item.kind==='new'?'· 仅首单':''}}</view><view class="muted gap">至 {{item.end}} · 每人 {{item.claims}} 张 · 每张 {{item.uses}} 次</view>
+        </view>
+        <view class="strong spaced">我的券</view>
+        <view class="muted" wx:if="{{!tickets.length}}">暂无优惠券</view>
+        <view wx:for="{{tickets}}" wx:key="id" class="box spaced">
+          <view class="between"><text>{{item.name}}</text><text>{{item.state}}</text></view>
+          <view class="muted gap">{{item.text}} · 剩余 {{item.left}} 次 · 至 {{item.end}}</view>
+        </view>
+        <view class="muted spaced">用领券手机号下单，每单可用一张。预订锁定次数，取消解锁。团购不叠加优惠。</view>
+      </block>
+      <block wx:elif="{{panel==='pick'}}">
+        <view class="flex"><template is="photo" data="{{pic:pick.pic,size:'thumb'}}"/><view><view class="bold">{{pick.name}}</view><text class="price">{{spec.money}} / {{spec.label}}</text><view class="muted">{{pick.tracked?'可订 '+spec.max+spec.label:'按单预订'}}</view></view></view>
+        <view class="box gap" wx:if="{{spec.scaleTip}}">{{spec.scaleTip}}。先按预估金额付款，称重后在订单详情查看差额。</view>
+        <view class="between"><view class="label">购买规格</view><text class="serviceEntry" bindtap="openChat" data-product="{{pick.id}}">咨询商品</text></view>
+        <view class="wrap"><button wx:for="{{pick.specs}}" wx:key="index" class="option {{index===specIndex?'chosen':''}}" disabled="{{!item.max}}" data-index="{{index}}" bindtap="spec">{{item.title}}</button></view>
+        <view class="between spaced"><view>数量（{{spec.label}}）</view><view class="step flex"><button data-step="-1" bindtap="delta">−</button><input type="digit" value="{{count}}" bindinput="amount"/><button data-step="1" bindtap="delta">＋</button></view></view>
+        <view class="muted" wx:if="{{spec.size}}">共 {{baseCount}}{{pick.unit}}</view>
+      </block>
+      <block wx:elif="{{panel==='join'}}">
+        <view class="strong">{{deal.title}}</view>
+        <view class="muted gap">{{deal.finish}} 截单 · 每人限 {{deal.limit}} 份</view>
+        <picker mode="selector" range="{{points}}" range-key="name" value="{{shopIndex}}" bindchange="dealPoint">
+          <view class="box gap">{{points[shopIndex].name}} ﹀ · {{deal.when}} 起提货<view>{{points[shopIndex].address}}</view></view>
+        </picker>
+        <view class="between row" wx:for="{{deal.items}}" wx:key="index">
+          <view class="grow"><view>{{item.desc}}</view><view class="muted">{{item.money}} · 余 {{item.max}} 份</view></view>
+          <view class="step flex"><button data-index="{{index}}" data-step="-1" bindtap="dealQty">−</button><input type="number" data-index="{{index}}" value="{{quantities[index]}}" bindinput="dealQty"/><button data-index="{{index}}" data-step="1" bindtap="dealQty">＋</button></view>
+        </view>
+        <view class="label">提货人</view><input class="field" maxlength="32" placeholder="姓名或称呼" value="{{name}}" data-key="name" bindinput="field"/>
+        <view class="label">手机号</view><input class="field" type="number" maxlength="11" placeholder="11 位手机号码" value="{{phone}}" data-key="phone" bindinput="field"/>
+        <view class="label">小区（选填）</view><input class="field" maxlength="50" value="{{community}}" data-key="community" bindinput="field"/>
+        <view class="muted spaced">预占最多 {{deal.hold}} 分钟。逾期未收款自动取消。未成团的微信支付订单将自动申请原路退款。</view>
+      </block>
+      <block wx:else>
+        <view class="box">{{point.name}} · {{date}} 自提</view>
+        <block wx:if="{{panel==='checkout'}}">
+          <view class="label">提货人</view><input class="field" placeholder="姓名或称呼" maxlength="32" data-key="name" value="{{name}}" bindinput="field"/>
+          <view class="label">手机号码</view><input class="field" placeholder="11 位手机号码" type="number" maxlength="11" data-key="phone" value="{{phone}}" bindinput="field"/>
+          <view class="label">小区与留言（选填）</view><input class="field" placeholder="所在小区" data-key="community" maxlength="50" value="{{community}}" bindinput="field"/>
+          <input class="field gap" placeholder="给商家留言" data-key="note" maxlength="160" value="{{note}}" bindinput="field"/>
+        </block>
+        <view wx:if="{{panel==='checkout' && bundle}}" class="box spaced">
+          <view class="strong">{{bundle.name}} · {{bundle.priceText}} / 份</view>
+          <view class="muted gap">{{bundle.text}} · 独立结算，保留购物袋</view>
+          <view class="between gap">份数<view class="step flex"><button data-step="-1" bindtap="unitStep">−</button><text>{{units}}</text><button data-step="1" bindtap="unitStep">＋</button></view></view>
+        </view>
+        <block wx:else>
+        <view wx:for="{{cart}}" wx:key="i" class="row">
+          <view class="flex"><template is="photo" data="{{pic:item.pic,size:'small'}}"/><view class="grow"><view class="strong">{{item.name}}</view><view class="muted">{{item.desc}} × {{item.count}}{{item.label}}</view></view><text>{{item.sub}}</text></view>
+          <view class="end" wx:if="{{panel==='bag'}}"><text class="red grow">{{item.issue}}</text><text class="link" data-index="{{index}}" bindtap="edit">修改</text><text data-index="{{index}}" class="delete" bindtap="remove">删除</text></view>
+        </view>
+        <view wx:if="{{!cart.length}}" class="tip">还没有选购商品</view>
+        <view class="warning" wx:if="{{cart.length>20}}">每单最多 20 种规格，请拆单</view>
+        </block>
+        <block wx:if="{{panel==='checkout'}}">
+          <picker wx:if="{{choices.length}}" range="{{couponTitles}}" value="{{couponIndex}}" bindchange="changeTicket"><view class="field spaced">{{couponTitles[couponIndex]}} ﹀</view></picker>
+          <view wx:if="{{noDiscount}}" class="warning">未达优惠门槛，请重新选券</view>
+          <view wx:elif="{{bundle || couponIndex}}" class="link gap">已优惠 {{discountText}}</view>
+          <view class="box spaced" wx:if="{{invited}}" bindtap="toggleInvite">{{useInvite?'☑':'☐'}} 参与好友邀请 · {{invited.text}}</view>
+        </block>
+        <view class="muted spaced" wx:if="{{panel==='checkout'}}">{{payMode==='mock'?'提交后可模拟支付，不会扣款。':payMode==='wechat'?'提交后可用微信支付。':'提交后请联系商家付款。'}}预订期间不锁库存，门店到货后凭码提货。</view>
+      </block>
+    </view>
+  </scroll-view>
+  <view class="foot" wx:if="{{panel==='wallet'}}"><button class="primary full" bindtap="close">去选购</button></view>
+  <view class="foot between" wx:else><text class="price">{{panel==='checkout'?priceText:panel==='join'?dealTotal:panel==='pick'?subtotal:total}}</text>
+    <button wx:if="{{panel==='pick'}}" class="primary" bindtap="add">{{update?'更新购物袋':'加入购物袋'}}</button>
+    <button wx:elif="{{panel==='join'}}" class="primary" disabled="{{saving || !dealCount || dealCount>deal.limit}}" loading="{{saving}}" bindtap="submitDeal">提交参团 · {{dealCount}} 份</button>
+    <button wx:elif="{{panel==='bag'}}" class="primary" disabled="{{invalid}}" bindtap="checkout">去预订</button>
+    <button wx:else class="primary" disabled="{{saving || noDiscount}}" loading="{{saving}}" bindtap="submit">提交预订</button>
+  </view>
+</view>

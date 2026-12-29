@@ -1,0 +1,56 @@
+{
+  "pages": [
+    "pages/shop/index",
+    "pages/family/index",
+    "pages/orders/index",
+    "pages/notices/index",
+    "pages/store/index",
+    "pages/detail/index",
+    "pages/request/index",
+    "pages/loss/index",
+    "pages/chat/index",
+    "pages/driver/index",
+    "pages/wages/index"
+  ],
+  "permission": {
+    "scope.userLocation": {"desc":"司机主动开启配送定位或到店打卡时用于计算里程及到店时间"}
+  },
+  "requiredPrivateInfos": ["getLocation","startLocationUpdate","startLocationUpdateBackground","onLocationChange"],
+  "requiredBackgroundModes": ["location"],
+  "window": {
+    "navigationBarTitleText": "乡里鲜",
+    "navigationBarTextStyle": "black",
+    "navigationBarBackgroundColor": "#ffffff",
+    "backgroundColor": "#f5f8f5",
+    "enablePullDownRefresh": true,
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#708478",
+    "selectedColor": "#087b60",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/shop/index",
+        "text": "选购",
+        "iconPath": "assets/shop.png",
+        "selectedIconPath": "assets/shop-on.png"
+      },
+      {
+        "pagePath": "pages/orders/index",
+        "text": "订单",
+        "iconPath": "assets/orders.png",
+        "selectedIconPath": "assets/orders-on.png"
+      },
+      {
+        "pagePath": "pages/store/index",
+        "text": "门店",
+        "iconPath": "assets/store.png",
+        "selectedIconPath": "assets/store-on.png"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

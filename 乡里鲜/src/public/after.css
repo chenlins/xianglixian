@@ -1,0 +1,171 @@
+.caseTabs{display:flex;margin:20px 0 16px;width:100%}
+.caseTabs:has([data-key=swap]){gap:2px}
+.caseTabs button{flex:1;justify-content:center}
+.caseGrid{margin-top:14px;align-items:end}
+.caseHint,.caseInfo,.caseReminder,.caseError{border-radius:9px;line-height:1.65;font-size:13px;padding:11px 14px;background:#eef7f3;color:#23604c}
+.caseHint{padding:8px 12px;font-size:12px}
+.caseInfo{margin:12px 0}
+.caseReminder{margin:12px 0;display:grid;gap:2px;background:#fff6e4;color:#865618;white-space:normal;overflow-wrap:anywhere}
+.caseReminder small{font-size:12px;color:#916d38}
+td .caseReminder{min-width:170px;padding:7px 10px;font-size:12px}
+td .caseReminder small{display:none}
+.caseError{background:#fff2ed;color:#a54524;margin:12px 0}
+.caseItem{border:1px solid #dfe8e5;border-radius:10px;padding:13px 15px;margin:8px 0;font-size:14px;overflow-wrap:anywhere}
+.caseItem>div:first-child,.caseButtons{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.caseItem small{display:block;color:#627778;line-height:1.65;font-size:12px;margin-top:4px}
+.caseItem .link{font-size:12px;padding:0;height:auto}
+.caseButtons{padding-top:8px;justify-content:flex-end;gap:15px}
+.caseButtons button.link{font-size:14px}
+.caseItem .badge{flex:none}
+#sendFields .check{margin:12px 0 6px}
+#sendFields .rGuide{margin-top:9px}
+.caseReminder button.link{justify-self:start;white-space:normal;text-align:left;height:auto;line-height:1.6}
+@media (max-width:680px){
+  table.stockTable.serviceTable{min-width:0;width:100%;display:block}
+  .serviceTable thead{display:none}
+  .serviceTable tbody{display:block}
+  .serviceTable tbody tr{display:grid;grid-template-columns:1fr auto;padding:14px 17px;border-top:1px solid #e4eeea;gap:6px 12px}
+  .serviceTable tbody tr td{padding:0;border:0;min-width:0;white-space:normal;font-size:13px;overflow-wrap:anywhere;height:auto;max-width:none}
+  .serviceTable td:nth-child(4){grid-row:1;grid-column:2;text-align:right}
+  .serviceTable td:nth-child(2){grid-column:1/-1}
+  .serviceTable td:nth-child(3){color:#6b7c79;align-self:end}
+  .serviceTable td:nth-child(5){align-self:end;text-align:right;color:#23604c}
+  .serviceTable td:nth-child(6){grid-column:1/-1;text-align:right}
+  .serviceTable td:nth-child(6) button{height:30px}
+}
+#casePack[hidden]{display:none}
+#casePreview .calc{margin-top:17px}
+#casePreview .calc small{line-height:1.85}
+@media (max-width:560px){.caseTabs button{padding:0 7px;font-size:13px}.caseHint{padding:6px 10px}.caseGrid{grid-template-columns:1fr}.caseItem{padding:10px}}
+.caseTabs button{white-space:nowrap;padding-inline:8px;font-size:13px}
+.caseTabs button:last-child{flex:1.35}
+.swapTarget{margin-top:16px}
+.swapLine{display:grid;grid-template-columns:1fr 1.35fr .71fr;gap:12px;align-items:end}
+.swapLine .field,.swapLine input,.swapLine select,.swapQuantity input,.swapQuantity select{min-width:0;width:100%}
+.swapQuantity{display:grid;grid-template-columns:.78fr 1.22fr;gap:6px}
+.swapMoney{display:grid;grid-template-columns:1fr 1fr 1.04fr;align-items:center;margin:16px 0 6px;padding:12px 15px;border:1px solid #d5ebe2;border-radius:10px;background:#eff8f4;color:#28564c}
+.swapMoney span{font-size:12px;display:grid;gap:5px}
+.swapMoney span:last-child{border-left:1px solid #cde2da;text-align:right;color:#087659}
+.swapMoney b,.swapMoney strong{font-variant-numeric:tabular-nums}
+.swapMoney b{font-size:16px;font-weight:600}
+.swapMoney strong{font-size:20px;line-height:1.2}
+.swapMoney.payBack span:last-child{color:#aa550b}
+.swapBackTitle{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:15px 0 8px;font-size:14px;font-weight:600}
+.swapBackTitle small{font-weight:400;color:#70827d}
+#swapBack .rMat{padding:7px 12px}
+#swapBack .rMat input[type=number]{width:54px;height:30px}
+#swapBack .rMat input:disabled{opacity:.55}
+@media (max-width:550px){
+  .caseTabs{display:grid;grid-template-columns:1fr 1fr;height:auto}
+  .caseTabs button{width:100%;min-height:35px}
+  .swapLine{grid-template-columns:1fr 1fr;gap:10px}
+  .swapLine .field:nth-child(2){grid-row:2;grid-column:1/-1}
+  .swapMoney{padding:12px 10px}
+  .swapMoney b{font-size:14px}
+  .swapMoney strong{font-size:16px}
+}
+.multiActions,.multiActions>div,.msTop,.msTitle,.msStock,.msSupply,#drawer .msRow .msMain:has(>b){display:flex;align-items:center;gap:10px}
+.multiActions,.msTop,#drawer .msRow .msMain:has(>b){justify-content:space-between}
+.multiActions,.multiActions>div{flex-wrap:wrap}
+button.multiStart{border-color:#c1dece;color:#067559;background:#eef8f3;gap:6px;font-weight:600}
+.msTop small,.msOld small,.msAmount small{display:block;color:#758589;font-size:12px;margin-top:4px}
+.msTop .field,.msSupply .field:only-child{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px}
+.msTop .field select{min-width:165px}
+#msDate{margin-top:10px}
+#msTotal .swapMoney{margin:16px 0 0;padding:14px 20px}
+#msTotal .swapMoney span:nth-child(2){padding-left:14px}
+#drawer .msSub{margin:17px 0 9px}
+.msOld,.msRow{border:1px solid #dce6e4;border-radius:10px;padding:12px 14px;font-size:14px;margin-bottom:9px}
+.msOld{display:grid;grid-template-columns:1.25fr 1fr .8fr .6fr;align-items:center;gap:12px}
+.msOld:has([name=msPick]:checked){border-color:#aed4c6;background:#f7fcf9}
+.msOld input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--green);flex:none}
+.msOld label{cursor:pointer}
+.msStock{justify-content:center;font-size:13px;gap:6px}
+.msCredit,.msAmount{text-align:right}
+.msAmount{padding-bottom:7px}
+.msAmount b{display:block;margin-top:7px}
+.msQty,.msMain{display:grid;align-items:end;gap:10px}
+.msQty{grid-template-columns:minmax(60px,.76fr) minmax(88px,1.24fr);gap:6px}
+.msQty input,.msQty select,.msRow input,.msRow select{width:100%;min-width:0}
+.msMain{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(90px,.56fr) minmax(80px,.55fr) 34px}
+.msMain .mini{margin-bottom:3px}
+.msSupply{margin-top:11px}
+.msSupply .field{flex:1}
+.msSupply .field:first-child{flex:1.5}
+.msSupply select,.msSupply input{height:35px;font-size:13px}
+.msPending .msSupply,.msPending .msStock,.msPending #msBack,.msPending #msTip,.msPending #orderSupplies{display:none}
+.msPending .msOld{grid-template-columns:1.25fr 1fr .6fr}
+#msFoot{flex:1;font-size:14px;text-align:right;font-weight:600;color:#087459}
+#msBack .rMats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border:0;padding:0}
+#msBack .rMat{padding:9px 12px;border:1px solid #dfe9e5;border-radius:9px}
+#msBack .rMat:only-child{grid-column:1/-1}
+#msBack .rMat input[type=number]{width:60px}
+#msResult small{line-height:1.75}
+#msNew~.rNote{margin-top:14px}
+#drawer .caseTabs:has([data-act=multiCase]) button{font-size:12.5px;padding:0 3px}
+@media(max-width:700px){
+  .msOld,.msPending .msOld{grid-template-columns:1fr 1fr;gap:10px;padding:11px}
+  .msQty{grid-template-columns:minmax(48px,.6fr) minmax(75px,1fr)}
+  .msStock{justify-content:start}
+  .msPending .msCredit{grid-column:2}
+  .msMain{grid-template-columns:1fr 1fr 36px}
+  .msMain .field:nth-child(2){grid-column:2/-1}
+  .msMain .field:nth-child(3){grid-row:2}
+  .msSupply{display:grid;grid-template-columns:1fr 1fr}
+  .msSupply .field:first-child{grid-column:1/-1}
+  #msBack .rMats{grid-template-columns:1fr}
+  .msTop .field{display:flex;align-items:stretch}
+  .msTop .field select{min-width:120px;max-width:150px}
+  #msTotal .swapMoney{padding:11px}
+  #msTotal .swapMoney span:nth-child(2){padding:0}
+  #msFoot{flex-basis:100%;order:-1;text-align:center}
+  .msOld,.msRow{font-size:13px}
+  #drawer .caseTabs button[data-act=multiCase]{grid-column:1/-1}
+}
+@media(max-width:400px){
+  .msOld,.msPending .msOld{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .msTitle,.msQty{grid-column:1/-1}
+  .msQty{grid-template-columns:1fr 1fr}
+  .msRow{padding:10px}
+}
+.mixForm .msOld{grid-template-columns:minmax(0,1.42fr) 119px minmax(172px,1.13fr) 108px 82px;gap:10px;padding:10px 13px}
+.mixForm.msPending .msOld{grid-template-columns:1.3fr 119px 1.2fr 85px}
+.mixForm .msTitle{min-width:0;align-items:flex-start}
+.mixForm .msTitle input{margin-top:2px}
+.mixForm .msTitle .link{font-size:12px;height:auto;padding:2px 0 0}
+.mixForm .msTitle small{margin-top:2px}
+.mixForm .msOld select{min-width:0;width:100%;font-size:13px}
+.mixForm .msOld[data-method=resend] .msStock{visibility:hidden}
+.mixForm .msOld[data-method=resend] .msCredit{color:#13765b}
+.mixForm .msOld[data-method=resend]:has([name=msPick]:checked){background:#f3f8fe;border-color:#c5dbea}
+.mixForm .msOld[data-method=return]:has([name=msPick]:checked){background:#fffbf5;border-color:#ecdabe}
+.mixForm .msSub small{font-weight:400}
+.mixForm .msOld:not(:has([name=msPick]:checked)) .msStock{color:#819095}
+#msTotal .mixMoney{grid-template-columns:repeat(4,minmax(0,1fr));padding:13px 17px}
+#msTotal .mixMoney span:nth-child(2){padding-left:0}
+#msTotal .rGuide{margin:3px 2px 0}
+#msFree .msMain{color:#2d596e}
+#msFree .msMain strong{font-size:15px}
+#msFree .msRow{border-color:#d5e3f4}
+.mixAsk{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#194d40;background:#eff8f3;padding:10px 12px;border-radius:8px}
+.mixAsk strong{font-size:16px}
+.mixBreakdown{display:grid;grid-template-columns:1fr auto;gap:5px 10px;color:#334d51;margin:13px auto;padding-bottom:11px;border-bottom:1px solid #dae6e4}
+.mixBreakdown b{text-align:right;font-weight:500}
+#drawer .caseTabs:has([data-act=mixCase]){display:grid;grid-template-columns:repeat(3,1fr);height:auto}
+#drawer .caseTabs:has([data-act=mixCase]) button{grid-column:auto;min-height:31px}
+#msResult+.rNote{margin-top:12px}
+@media(max-width:740px){
+  .mixForm .msOld,.mixForm.msPending .msOld{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px}
+  .mixForm .msTitle{grid-column:1/-1}
+  .mixForm .msQty{grid-column:2;grid-template-columns:minmax(42px,.8fr) minmax(65px,1.2fr)}
+  .mixForm .msQty input,.mixForm .msQty select{padding-inline:5px}
+  .mixForm .msStock{grid-column:1}
+  .mixForm .msCredit{grid-column:2}
+  #msTotal .mixMoney{grid-template-columns:1fr 1fr;gap:12px 8px}
+  #msTotal .mixMoney span:nth-child(even){text-align:right}
+  #msTotal .mixMoney span:last-child{border:0}
+  .multiActions>div{justify-content:space-between;width:100%}
+  .multiActions>div button{font-size:12px;padding:0 3px}
+  .mixBreakdown{grid-template-columns:auto}
+  .mixBreakdown b{text-align:left}
+}

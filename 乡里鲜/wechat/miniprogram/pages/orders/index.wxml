@@ -1,0 +1,27 @@
+<import src="../../shared.wxml"/>
+<template wx:if="{{!signed}}" is="signin" data="{{testable,label,loginText}}"/>
+<view wx:else class="page">
+ <view class="between"><view class="heading">我的订单</view><view class="flex"><text class="edition">{{label}}</text><text class="serviceEntry" bindtap="openChat">{{newReply?'客服 · 新回复':'客服'}}</text></view></view>
+  <view wx:if="{{!live}}" class="between box spaced" bindtap="openNotices"><text class="strong">微信订单通知</text><text class="link">订阅提醒 · 收件箱 ›</text></view>
+ <view class="between box spaced" bindtap="family"><view class="strong">我的订购</view><text class="link">缴费与调整 ›</text></view>
+ <view class="muted">门店确认到货后，请向店员出示提货二维码。</view>
+ <view wx:if="{{error}}" class="warning" bindtap="refresh">{{error}} · 点此重试</view>
+ <view class="card" wx:for="{{orders}}" wx:key="id" bindtap="open" data-id="{{item.id}}">
+   <view class="box gap" wx:if="{{item.losses.length}}">{{item.losses[0].batchId?item.lossGroups[0].text:item.losses[0].text}}</view>
+  <view class="between"><view class="strong">{{item.store}}</view><text class="tag {{item.status}}">{{item.blocked?'暂缓交付':item.label}}</text></view>
+  <view class="muted gap">{{item.pickupDay||item.date}} · {{item.no}} {{item.promoLabel||''}} {{item.dispatch||''}}</view>
+  <view class="muted gap" wx:if="{{item.batchText}}">{{item.batchText}}</view>
+  <view class="muted gap" wx:if="{{item.eta || item.driveHint}}">{{item.eta || item.driveHint}}</view>
+  <view wx:if="{{item.dealText}}" class="box gap">{{item.dealText}}</view>
+  <view wx:if="{{item.pickupText}}" class="{{item.pickup.late?'warning':'box gap'}}">{{item.pickupText}}</view>
+  <view class="warning" wx:if="{{item.qualityNotice}}">{{item.qualityNotice}}</view>
+  <view class="box gap" wx:if="{{item.groupText}}">{{item.groupText}}</view>
+  <view class="link gap" wx:if="{{item.requests.length}}">售后 · {{item.requests[0].label}}</view>
+  <view class="row">{{item.goods}}</view>
+  <view class="box gap" wx:if="{{item.weight}}">{{item.weight.heading}}</view>
+  <view class="muted" wx:if="{{item.wepay}}">{{item.wepay.mode==='mock'?'支付演练 · 不扣款':'微信支付'}} {{item.wepay.refund?'· 退款处理中':''}}</view>
+  <view class="between gap"><text>{{item.amountLabel}} {{item.amount}}</text><button class="outline">{{item.wepay.supplement?'去补款':item.wepay && item.status==='unpaid'?'去付款':item.code?'出示提货码':'查看订单'}} ›</button></view>
+ </view>
+ <view class="empty" wx:if="{{ready && !orders.length}}"><image class="logo" src="/assets/orders-on.png"/><view class="heading">还没有订单</view><button class="primary spaced" bindtap="browse">去选购</button></view>
+ <view class="tip link" bindtap="logout">退出登录</view>
+</view>

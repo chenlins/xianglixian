@@ -1,0 +1,22 @@
+.fleetDesk .bar,.fdHead,.fdPreview>div,.fdDate{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.fleetDesk .fdDate,.fdForm .fdCheck,.fdChoices label{display:flex;align-items:center;gap:9px;margin:0}
+.fdStrip,.fdPreview{background:#f1f8f5;color:#39584d;font-size:13px;padding:15px 20px;line-height:1.8}
+.fdStrip b{color:#08775f}
+.fdFields,.fdPoint,.fdCosts,.fdRoad,.fdChoices{display:grid;gap:12px;margin:12px 0;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center}
+.fdPoint{grid-template-columns:1.3fr 1fr 1fr;overflow-wrap:anywhere}
+.fdRoad{grid-template-columns:1.4fr 1.4fr 1fr auto}
+.fdChoices{grid-template-columns:repeat(2,minmax(0,1fr));background:#f5f8f7;padding:12px;border-radius:8px;max-height:228px;overflow-y:auto}
+.fdCosts{grid-template-columns:repeat(4,minmax(0,1fr))}
+.fdFields input,.fdCosts input,.fdPoint input,.fdRoad input,.fdRoad select,.fdFields label,.fdChoices label{width:100%;min-width:0;overflow-wrap:anywhere}
+.fdChoices input,.fdFields input[type=checkbox],.fleetDesk input[type=checkbox]{width:17px;height:17px;flex-shrink:0;accent-color:#08785e}
+.fdForm .fdCheck{margin-top:17px}
+.fdHead,.fdPreview>div{justify-content:space-between}
+.fdPreview{margin:14px 0;border-radius:8px;overflow-wrap:anywhere}
+.fdHead h3{margin:12px 0}
+.fdChoices small,.fdStop small{display:block;color:#61716a;font-weight:400;margin-top:4px}
+.fdStop{display:flex;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid #ebf0ed}
+.fdStop span{flex:1;overflow-wrap:anywhere}.fdStop b{background:#e4f3ed;color:#076748;border-radius:50%;padding:5px 9px}
+.fdStop button{min-height:30px;padding:4px 10px}.fdStop button:disabled{opacity:.38}
+#fdRoute{overflow-wrap:anywhere}.fdForm p,.fdForm h3{overflow-wrap:anywhere}
+.fleetDesk button.link:not(:last-child){margin-right:10px}
+@media(max-width:720px){.fdFields,.fdCosts,.fdRoad{grid-template-columns:repeat(2,minmax(0,1fr))}.fdChoices{grid-template-columns:1fr}.fdRoad{border-bottom:1px solid #d8e3de;padding-bottom:12px}.fdPoint{gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}.fdFields label:first-child{grid-column:1/-1}.fdStop button{padding:4px}.fdPreview{padding:10px}.fleetDesk .bar{gap:8px}}

@@ -1,0 +1,7 @@
+{
+  admin off
+}
+import /etc/caddy/routes.caddy
+{$XLX_SITE} {
+  import mini
+}

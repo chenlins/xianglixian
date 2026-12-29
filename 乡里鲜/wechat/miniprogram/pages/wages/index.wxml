@@ -1,0 +1,55 @@
+<view class="page">
+  <view wx:if="{{error}}" class="warning" bindtap="refresh">{{error}} · 点此重试</view>
+  <view wx:elif="{{!ready}}" class="tip">正在读取对账资料…</view>
+  <view wx:elif="{{!linked}}" class="card">
+    <view class="heading">绑定本人对账</view>
+    <view class="muted">请向店主索取司机对账口令。绑定后仅显示当前公司的本人费用与付款记录。配送车次口令请在司机工作台领取。</view>
+    <input class="field gap" placeholder="输入 W 开头的对账口令" maxlength="18" value="{{code}}" bindinput="input"/>
+    <button class="primary full gap" disabled="{{!code}}" bindtap="bind">绑定并查看</button>
+  </view>
+  <block wx:else>
+    <view class="between">
+      <text class="bold">{{name}}</text>
+      <view class="flex"><picker mode="date" fields="month" bindchange="month"><text class="link">{{month||'选择月份'}} ﹀</text></picker><text wx:if="{{month}}" bindtap="clear">全部</text></view>
+    </view>
+    <view class="card wages gap">
+      <view>待付余额</view><view class="heading">{{due}}</view>
+      <view class="between"><text>归属应计 {{earned}}</text><text>登记付款 {{paid}}</text></view>
+    </view>
+    <view class="tip">应计和待付按费用月份统计，付款按实付月份统计。公里费以核定里程为准。收到款后请在付款记录中确认。</view>
+    <view class="flex gap">
+      <button class="grow {{tab==='lines'?'primary':'outline'}}" data-key="lines" bindtap="tab">计费明细</button>
+      <button class="grow {{tab==='bills'?'primary':'outline'}}" data-key="bills" bindtap="tab">付款与回执</button>
+    </view>
+    <view wx:if="{{tab==='lines'}}" class="gap">
+      <view class="tip" wx:if="{{!lines.length}}">本期暂无费用</view>
+      <view wx:for="{{lines}}" wx:key="key" class="card">
+        <view class="between"><text class="strong">{{item.title}}</text><text class="link">{{item.state}}</text></view>
+        <view class="muted gap">{{item.date}}　{{item.vehicle||''}}</view>
+        <view>{{item.modeText}} · {{item.rateText}}　{{item.units}}</view>
+        <view class="between gap"><text>应计 {{item.amountText}}</text><text>待付 {{item.dueText}}</text></view>
+        <view class="muted">实付 {{item.paidText}}<text wx:if="{{item.offset}}">　货损抵扣 {{item.offsetText}}</text></view>
+      </view>
+    </view>
+    <view wx:else class="gap">
+      <view class="tip" wx:if="{{!bills.length}}">本期暂无付款记录</view>
+      <view wx:for="{{bills}}" wx:key="id" class="card" wx:for-item="b">
+        <view class="between"><text class="bold">{{b.amountText}}</text><text class="link">{{b.state}}</text></view>
+        <view class="muted gap">{{b.date}} · JS{{b.id}}</view>
+        <view wx:for="{{b.rows}}" wx:key="name" class="between"><text>{{item.name}}</text><text>{{item.value}}</text></view>
+        <view wx:if="{{b.receipt}}" class="box gap">
+          <view>{{b.receipt.date}} · {{b.receipt.note||'已确认到账'}}</view>
+          <view wx:if="{{b.resolution}}">店主回复 · {{b.resolution}}</view>
+        </view>
+        <view wx:elif="{{feedback===b.id}}" class="gap">
+          <input class="field" value="{{note}}" bindinput="note" maxlength="120" placeholder="填写金额差异或未到账情况"/>
+          <view class="flex gap"><button class="grow outline" data-id="0" bindtap="open">取消</button><button class="primary grow" data-id="{{b.id}}" data-status="issue" bindtap="reply">提交异议</button></view>
+        </view>
+        <view wx:else class="flex gap">
+          <button class="outline grow" bindtap="open" data-id="{{b.id}}">有异议</button>
+          <button class="primary grow" bindtap="reply" data-id="{{b.id}}" data-status="ok">确认到账</button>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>

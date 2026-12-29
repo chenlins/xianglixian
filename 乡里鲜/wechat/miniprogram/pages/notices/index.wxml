@@ -1,0 +1,27 @@
+<import src="../../shared.wxml"/>
+<template wx:if="{{!signed}}" is="signin" data="{{testable,label,loginText}}"/>
+<view wx:else class="page">
+  <view class="warning" wx:if="{{error}}" bindtap="refresh">{{error}} · 重试</view>
+  <block wx:if="{{ready}}">
+    <view class="card">
+      <view class="between"><text class="heading">订阅订单通知</text><text class="tag">{{channel==='trial'?'微信体验版':'本机模拟'}}</text></view>
+      <view class="muted gap">每类授权一次，接收下一条符合条件的通知。用完可再订阅，不订阅也能下单。</view>
+      <view class="box gap">{{channel==='trial'?'微信确认接收后，将在服务通知中提醒。':'本机演练只在下方收件箱显示，不会发到真实微信。'}}</view>
+      <view class="muted gap">请在下单前选好提醒。临期和超时提醒仅适用于设有最晚提货时间的订单。</view>
+    </view>
+    <view class="card" wx:for="{{groups}}" wx:key="title" wx:for-item="g" wx:for-index="i">
+      <view class="between"><text class="strong">{{g.title}}</text><text class="link" wx:if="{{g.count}}" data-group="{{i}}" bindtap="choose">订阅本组 {{g.count}} 项</text></view>
+      <view class="between noticeRow" wx:for="{{g.items}}" wx:key="kind">
+        <view><view>{{item.label}}</view><view class="muted">{{item.tip}}</view></view>
+        <button class="{{item.active?'outline':'primary'}} noticeButton" bindtap="choose" data-kind="{{item.kind}}" disabled="{{busy||(!item.enabled&&!item.active)}}">{{item.active?'已订阅 · 取消':item.enabled?'订阅一次':'暂未开放'}}</button>
+      </view>
+    </view>
+    <view class="between spaced"><text class="heading">通知收件箱</text><text class="link" bindtap="refresh">刷新</text></view>
+    <view class="card muted" wx:if="{{!inbox.length}}">还没有通知。订阅后，符合条件的订单消息会出现在这里。</view>
+    <view class="card" wx:for="{{inbox}}" wx:key="id" data-id="{{item.oid}}" bindtap="detail">
+      <view class="between"><text class="strong">{{item.label}}</text><text class="muted">{{item.at}}</text></view>
+      <view class="gap">{{item.text}}</view>
+      <view class="link gap">{{item.channel==='mock'?'模拟通知':'微信已受理'}} · 查看订单 ›</view>
+    </view>
+  </block>
+</view>

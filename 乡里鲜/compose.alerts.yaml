@@ -1,0 +1,12 @@
+services:
+  app:
+    environment:
+      XLX_MONITOR_LIVE: ${XLX_MONITOR_LIVE:-off}
+      XLX_MONITOR_CONFIG: /run/xlx-alerts/monitor.json
+    volumes:
+      - type: bind
+        source: ${XLX_MONITOR_CONFIG:?请设置服务端通知配置文件的绝对路径}
+        target: /run/xlx-alerts/monitor.json
+        read_only: true
+        bind:
+          create_host_path: false

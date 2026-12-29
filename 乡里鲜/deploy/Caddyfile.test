@@ -1,0 +1,9 @@
+{
+  admin off
+  auto_https disable_redirects
+}
+import /etc/caddy/routes.caddy
+https://localhost:8443 {
+  tls internal
+  import mini
+}

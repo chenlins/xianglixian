@@ -1,0 +1,11 @@
+{
+  "wecomKey": "",
+  "email": {
+    "host": "",
+    "port": 465,
+    "user": "",
+    "password": "",
+    "from": "",
+    "to": ""
+  }
+}

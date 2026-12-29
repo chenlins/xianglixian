@@ -1,0 +1,167 @@
+.buyNav,.buyTitle,.buyBottom,.buyBetween,.buyTabs,.buyCheck{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.buyNav,.buyTitle,.buyBottom,.buyBetween{justify-content:space-between}
+.buyTabs{padding:3px;background:#e8eeee;border-radius:9px;gap:2px}
+.buyTabs button{height:32px;background:transparent;border:none;padding:0 15px;border-radius:7px;color:#53676a}
+.buyTabs button.on{background:white;box-shadow:0 1px 4px #193c3224;color:#056c54;font-weight:600}
+.buyTitle{padding:16px 20px}
+.buyTitle .buyTabs{background:#f1f5f5}
+.buyTitle .buyTabs button{font-size:13px;height:29px}
+.buyTitle:not(:first-child){border-top:1px solid var(--div)}
+.buyTitle .actions{max-width:100%}
+#buyQuery{width:245px;max-width:100%}
+.buyHint{color:var(--sub);padding:0 20px 15px;font-size:13px}
+.buyPage td{height:58px}
+.buyPage td b{font-size:14px}
+.buyPage td:last-child{overflow:visible}
+.buyPage td:nth-child(2) small{max-width:172px;overflow:hidden;text-overflow:ellipsis}
+.buyNote,.buyFinance p{padding:14px 20px;color:#61747a;font-size:13px;line-height:1.75;border-top:1px solid var(--div)}
+.buyFinance p b{font-size:15px;color:var(--ink);margin-right:12px}
+.buyFinance p+p{padding-top:0;border:none}
+.buyBottom{background:#f3faf7;padding:17px 20px;border-top:1px solid #deeee7;color:#105d4c}
+.buyBottom b{font-size:16px}
+.buyBottom small{margin-top:4px}
+.buyEmpty{min-height:150px;display:flex;align-items:center;justify-content:center;gap:10px;color:var(--sub);padding:28px}
+.buyForm,.buyRow{display:flex;flex-direction:column;gap:15px;font-size:14px}
+.buyForm p,.buyRow p{overflow-wrap:anywhere;line-height:1.7;color:#465d62}
+.buyCallout,#buyTotal{background:#edf8f4;color:#176552;padding:13px 15px;border-radius:8px;overflow-wrap:anywhere}
+#buyTotal{text-align:right;font-size:16px;font-weight:600}
+#buyLines{display:grid;gap:12px}
+.buyRow{border:1px solid var(--div);padding:15px;border-radius:10px;gap:12px}
+.buyRow.skipped{background:#f7f9fa}
+.skipped .buyFields{opacity:.65}
+.buyCheck{justify-content:flex-start;gap:6px;font-size:13px;cursor:pointer}
+.buyCheck input{width:16px;height:16px;margin:0;accent-color:var(--green)}
+.buyFields{display:grid;grid-template-columns:1.2fr 1.25fr .75fr .75fr;gap:12px}
+.buyFields.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.buyRowTotal{color:var(--green)}
+.buyForm h2{margin-top:6px}
+.buyForm .scroll{border:1px solid var(--div);border-radius:8px}
+.buyForm .scroll td{height:42px}
+@media(max-width:760px){
+ .buyFields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .buyTabs button{padding:0 10px;font-size:13px}
+ .buyTitle,.buyHint,.buyBottom,.buyNote,.buyRow{padding:12px}
+ .buyTitle .buyTabs button{padding:0 9px}
+ .buyTitle .actions{width:100%}
+ .buyTitle .actions select{flex:1}
+ #buyQuery{width:100%}
+ .buyTitle .actions button{padding:0}
+ .buyNav small{display:none}
+ .buyPage td,.buyPage th,.buyForm .scroll td,.buyForm .scroll th{padding:8px 11px}
+ .buyBottom button{width:100%}
+ .buyFields.three{gap:6px}
+ .buyFields.three .field{font-size:12px}
+ .buyFields.three input{padding:0 6px}
+ .buyCheck{display:block}
+ .buyCheck input{vertical-align:middle;margin-right:6px}
+}
+#opening,.fundStart{display:grid;gap:14px;min-width:0}
+.fundStart{padding:15px 16px;border:1px solid #cfe5dd;border-radius:10px;background:#f6fbf9}
+.fundStart .buyBetween b{overflow-wrap:anywhere}
+.fundStart input:disabled{background:#f0f3f2;color:#82918c}
+.fundStart .fundCashInfo[hidden]{display:none}
+.fundStart .fundLeft:not(.neg),.fundSummary b{color:var(--green)}
+.fundSummary{padding:14px 16px;background:#f4f7f7;display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:12px;border-radius:9px;font-size:13px;color:#506268}
+.fundSummary b{display:block;font-size:17px;margin-top:3px;overflow-wrap:anywhere}
+.fundLegend{font-size:13px;color:#426b5f}
+.buyPage .link{white-space:nowrap}
+.buyPage td:last-child{max-width:none}
+.buyPage td:last-child small{white-space:normal}
+@media(max-width:600px){
+ .buyNav .buyTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
+ .buyNav .buyTabs button{padding:0 3px;font-size:12px}
+ .fundStart{padding:12px}
+ .fundStart .buyFields.three{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .fundStart .field:first-child{grid-column:1/-1}
+ .fundStart .formgrid .field{grid-column:auto}
+ .buyForm #buyTotal{font-size:14px;line-height:1.75}
+ .fundSummary{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+.payNotice,.payNotice>div,.maturityDetail{display:flex;align-items:center;gap:12px 22px;flex-wrap:wrap;font-size:14px}
+.payNotice{background:#fff8e9;border:1px solid #f4e4c4;border-radius:10px;justify-content:space-between;padding:9px 18px;color:#77531c}
+.payNotice .link{height:30px}
+.maturityBar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:2px 20px 18px;gap:12px}
+.maturityBar>div{border-left:2px solid #dcece7;padding-left:13px}
+.maturityBar>div:first-child{border-color:#eab8ad}
+.maturityBar>div:nth-child(2){border-color:#f1ce96}
+.maturityBar b{display:block;margin-top:5px;font-size:19px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.maturityDetail{padding:12px 14px;background:#f5f8f8;border-radius:8px}
+.batchBtn{font-size:13px;height:32px;padding:0 13px;margin-right:14px}
+.batchPay,.batchControl,.batchRows,.batchLine,.batchChoice,.allocation{min-width:0}
+.batchRows{border:1px solid var(--div);border-radius:9px;max-height:38vh;overflow:auto}
+.batchLine{display:grid;grid-template-columns:1fr minmax(110px,150px) minmax(120px,1fr);padding:12px 16px;gap:12px;align-items:center}
+.batchLine+.batchLine{border-top:1px solid var(--div)}
+.batchLine:has(input[name=pick]:checked){background:#f5fbf8}
+.batchChoice{display:flex;gap:11px;align-items:center;cursor:pointer}
+.batchChoice input{width:17px;height:17px;flex:none;accent-color:var(--green);margin:0}
+.batchLine small{margin-top:4px}
+.batchLine input:disabled{background:#f2f4f4;color:#677578}
+.allocation{text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.allocation b{color:var(--green)}
+.batchControl{display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:10px 22px}
+.batchControl .buyCheck{min-height:39px;color:#136c55}
+.batchControl input:disabled{opacity:.6}
+.batchCash[hidden]{display:none}
+.batchPay .buyBetween h2{margin-top:0;overflow-wrap:anywhere}
+.batchPay .fundSummary{font-variant-numeric:tabular-nums}
+.batchPay .fundSummary span:nth-child(3) b{color:#aa591a}
+@media(max-width:650px){
+ .maturityBar{grid-template-columns:repeat(2,minmax(0,1fr));padding:4px 12px 16px}
+ .maturityBar b{font-size:16px}
+ .payNotice,.payNotice>div{font-size:13px;gap:6px 10px}
+ .payNotice{padding:10px 12px}
+ .batchLine{grid-template-columns:1fr minmax(92px,35%);padding:12px;gap:8px}
+ .batchChoice{gap:6px}
+ .batchChoice span{overflow-wrap:anywhere}
+ .batchChoice b{font-size:13px}
+ .batchControl{grid-template-columns:1fr;gap:3px}
+ .batchLine .allocation{grid-column:1/-1;text-align:right;font-size:13px}
+ .batchLine .allocation small{display:inline-block;margin:0 0 0 10px}
+ .batchPay .fundSummary{padding:12px}
+ .batchPay .fundSummary b{font-size:16px}
+ .batchPay .actions{gap:10px}
+}
+
+.batchWarn{color:#995405;display:block;margin:8px 0 0}
+@media(max-width:760px){
+ .maturityBar+.scroll table,.maturityBar+.scroll tbody{display:block}
+ .maturityBar+.scroll thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .maturityBar+.scroll tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px 4px;padding:13px;border-top:1px solid var(--div)}
+ .maturityBar+.scroll td{padding:0;border:0;max-width:none;height:auto;white-space:normal;overflow-wrap:anywhere}
+ .maturityBar+.scroll td:first-child,.maturityBar+.scroll td:last-child{grid-column:1/-1}
+ .maturityBar+.scroll td:first-child small{display:inline-block;margin-left:12px}
+ .maturityBar+.scroll td:nth-child(6) small{display:inline-block;margin-left:6px}
+ .maturityBar+.scroll td:nth-child(n+2):nth-child(-n+7):before{display:block;color:var(--sub);font-size:12px;margin-bottom:3px}
+ .maturityBar+.scroll td:nth-child(2):before{content:"实际采购"}
+ .maturityBar+.scroll td:nth-child(3):before{content:"净付款"}
+ .maturityBar+.scroll td:nth-child(4):before{content:"待抵预付"}
+ .maturityBar+.scroll td:nth-child(5):before{content:"可用余额"}
+ .maturityBar+.scroll td:nth-child(6):before{content:"待付 / 最早到期"}
+ .maturityBar+.scroll td:nth-child(7){grid-row:3;grid-column:2}
+ .maturityBar+.scroll td:nth-child(6){grid-column:1/-1;grid-row:4}
+ .maturityBar+.scroll td:nth-child(7):before{content:"应退"}
+ .maturityBar+.scroll td:last-child{display:flex;align-items:center;justify-content:flex-start;gap:14px}
+ .maturityBar+.scroll td .link+.link{margin:0}
+}
+
+.orderFee{margin:15px 0;font-size:14px;line-height:1.5}
+.feeNav .buyTabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+#feePreview>small{margin-top:8px}
+@media(max-width:760px){
+ .storeMatrix table,.storeMatrix tbody{display:block}
+ .storeMatrix thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .storeMatrix tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px 5px;padding:14px;border-top:1px solid var(--div)}
+ .storeMatrix td{padding:0;border:0;max-width:none;height:auto;white-space:normal;overflow-wrap:anywhere}
+ .storeMatrix td:first-child,.storeMatrix td:last-child{grid-column:1/-1}
+ .storeMatrix td:first-child small{display:inline-block;margin-left:12px}
+ .storeMatrix td:nth-child(n+2):nth-child(-n+7):before{display:block;color:var(--sub);font-size:12px;margin-bottom:3px}
+ .storeMatrix td:nth-child(2):before{content:"应得佣金"}
+ .storeMatrix td:nth-child(3):before{content:"提货费"}
+ .storeMatrix td:nth-child(4):before{content:"已实付"}
+ .storeMatrix td:nth-child(5):before{content:"待结 / 到期"}
+ .storeMatrix td:nth-child(6):before{content:"待扣回"}
+ .storeMatrix td:nth-child(7):before{content:"抵扣后应付"}
+ #feeQuery{width:100%}
+ .buyTitle #feeStore{max-width:100%}
+}

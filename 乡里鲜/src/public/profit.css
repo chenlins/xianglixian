@@ -1,0 +1,66 @@
+#pfTop,#pfArea,.pfInspect{font-variant-numeric:tabular-nums}
+.pfTools,.pfControls,.pfLedger,.pfFoot,.pfPick{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;padding:16px 21px}
+.pfTools>span,.pfControls>span,.pfFoot,.pfLedger,.pfMetrics span,.pfMetrics small,.pfPick{color:#61757a;font-size:13px}
+.pfTools{border-bottom:1px solid var(--div)}
+.pfTools .pfCompare{font-size:13px;margin-left:auto}
+.pfTools .pfOnly{font-size:13px;height:auto;min-height:34px;color:var(--green);background:#f1faf5;white-space:normal;overflow-wrap:anywhere}
+.pfMetrics{display:grid;grid-template-columns:1.12fr 1fr .9fr 1fr;padding:22px 0}
+.pfMetrics>div{padding:0 clamp(15px,2vw,35px);display:flex;flex-direction:column;gap:3px;min-width:0}
+.pfMetrics>div+div{border-left:1px solid var(--div)}
+.pfMetrics strong{font-weight:650;font-size:clamp(22px,2.15vw,32px);letter-spacing:-.025em;line-height:1.4;overflow-wrap:anywhere}
+.pfPlus{color:var(--green)}.pfNeg{color:#ba422b}
+.pfLedger,.pfFoot{padding-block:11px;justify-content:space-between;border-top:1px solid var(--div);gap:4px}
+.pfLedger{background:#f8faf9}.pfLedger b{color:#263a36}
+.pfTabs{justify-content:space-between;border:0;padding-bottom:0}
+.pfTabs .tabs button{min-height:32px;padding-inline:17px;font-size:14px}
+.pfPair{display:flex}.pfPair button{border-radius:6px 0 0 6px;height:34px;color:#526369;font-size:13px}
+.pfPair button+button{border-radius:0 6px 6px 0;margin-left:-1px}
+.pfPair .on{color:var(--green);background:#eff8f4;box-shadow:inset 0 0 0 1px #a6cdbe;border-color:transparent;font-weight:600;z-index:1}
+.pfControls{gap:10px}.pfControls input{max-width:240px}.pfControls :is(input,select){font-size:13px;height:35px}
+.pfControls span{margin-left:auto}
+.pfScroll{overflow:auto;max-width:100%;scrollbar-width:thin;scrollbar-color:#cadad6 transparent}
+.pfScroll table{border-spacing:0;border-collapse:separate}
+.pfScroll :is(td,th){padding-inline:13px;text-align:right;max-width:none}
+.pfScroll td:first-child,.pfScroll th:first-child{position:sticky;left:0;text-align:left;background:#fff;z-index:1;box-shadow:1px 0 0 var(--div);min-width:143px;max-width:225px;padding-left:20px}
+.pfScroll th:first-child{background:#f7f9fa}
+.pfScroll tbody tr:hover td{background:#f4f9f7}
+.pfScroll td small{display:block;color:#697d81;font-size:12px;margin-top:3px;white-space:normal;overflow-wrap:anywhere}
+.pfScroll td .pfTitle{text-align:left;display:block;font-weight:600;font-size:14px;white-space:normal;overflow-wrap:anywhere;max-width:200px}
+.pfScroll .pfMisc .pfTitle{color:#5c6c70}
+.pfAmount{min-width:142px}.pfAmount b{font-size:15px;font-weight:600}
+.pfTrack{height:6px;position:relative;margin:5px 0;background:#f1f5f4;border-radius:3px}
+.pfTrack:after{content:"";position:absolute;top:-2px;bottom:-2px;left:50%;border-left:1px solid #b1c1bf}
+.pfTrack i{display:block;position:absolute;height:100%;left:50%;background:#119372;border-radius:0 3px 3px 0;transform-origin:left;animation:pfIn .24s ease-out}
+.pfTrack .loss{background:#d86848;right:50%;left:auto;transform-origin:right;border-radius:3px 0 0 3px}
+@keyframes pfIn{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){.pfTrack i{animation:none}}
+.pfNote,#drawer .pfNote{padding:12px 20px;background:#f8f6eb;color:#795b28;white-space:normal;overflow-wrap:anywhere}
+.pfNote button{margin-left:8px}
+.pfInspect h3,.pfExplain h3{font-size:16px;margin:20px 0 5px;white-space:normal;overflow-wrap:anywhere}
+.pfInspect h3:first-child,.pfExplain h3:first-child{margin-top:0}
+.pfPick{padding:14px 0;justify-content:space-between}.pfPick select{max-width:min(100%,420px);font-size:14px}
+.pfInspect .pfScroll{border:1px solid var(--div);border-radius:8px;margin-bottom:8px;max-height:340px}
+.pfInspect .pfScroll :is(th,td){height:36px;font-size:13px;padding:7px 11px}
+.pfInspect .pfScroll th{position:sticky;top:0;z-index:2}
+.pfInspect .pfScroll th:first-child{z-index:3}
+.pfInspect .pfScroll td:first-child{white-space:normal;overflow-wrap:anywhere}
+.pfInspect .pfSummary tr:first-child td{font-weight:700;background:#edf7f3}
+.pfInspect .pfSummary tr:nth-last-child(-n+4) td{color:#637477}
+#drawer .pfInspect .pfSummary{max-height:none}
+#pfArea .footnote{font-size:12px;padding-block:10px}
+@media(max-width:800px){
+ .pfMetrics{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:17px;padding:16px 0}
+ .pfMetrics>div:nth-child(3){border-left:0}
+ .pfTools,.pfLedger,.pfFoot,.pfControls{padding:12px;gap:9px}
+ .pfTools .pfCompare{margin:0;white-space:normal;height:auto;min-height:34px}
+ .pfTools>span{width:100%}.pfTools.pfTabs{padding-bottom:0}
+ .pfControls span{margin-left:0}.pfControls :is(input,select){flex:1 1 43%;padding-inline:7px}
+ .pfTabs .tabs{width:100%}.pfTabs .tabs button{flex:1;padding:4px}
+ .pfScroll td:first-child,.pfScroll th:first-child{min-width:115px;max-width:135px;padding-left:11px}
+ .pfScroll td .pfTitle{max-width:113px}
+ .pfAmount{min-width:114px}.pfMetrics strong{font-size:20px}.pfMetrics span,.pfMetrics small,.pfLedger{font-size:12px}
+ #pfActions{gap:10px}#pfActions .primary{height:36px}
+ .pfScroll :is(th,td){padding-inline:9px}.pfInspect .pfScroll :is(th,td){padding-inline:8px}
+}
+@media(max-width:430px){.pagehead:has(#pfActions) .actions{gap:6px}.pagehead:has(#pfActions) .range{padding-inline:8px}.pagehead:has(#pfActions)>.actions{flex-wrap:wrap;justify-content:space-between;width:100%}#pfActions button{font-size:13px;padding-inline:8px}}
+.pfScope{background:#f2f8f6;display:flex;flex-wrap:wrap;gap:4px 22px;padding:10px 20px;color:#4a625e;font-size:13px}

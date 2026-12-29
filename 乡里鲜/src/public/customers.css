@@ -1,0 +1,69 @@
+/* 客户管理，与订单页共用表格、抽屉和账本。 */
+nav .dueBadge{margin-left:auto;color:#996122;font-size:11px;min-width:20px;line-height:20px;padding:0 6px;background:#fff1d6;border-radius:20px;letter-spacing:0;font-weight:600}
+.personLink{background:none;border:0;padding:0;height:auto;max-width:170px;overflow:hidden;text-overflow:ellipsis;display:inline-block;vertical-align:middle}
+.personLink:hover{text-decoration:underline;color:var(--green);background:none}
+.crmHead{padding-bottom:0}
+.crmHead .tabs button{font-size:14px;padding:7px 14px}
+.crmHead .actions button{font-size:13px;height:34px}
+.activeFilter{background:#e8f6ef;border-color:#acdaca;color:var(--green)}
+.crmBar select{max-width:200px}
+.crmBar .search{flex:1;max-width:390px;min-width:min(225px,100%)}
+.crmTable th,.crmTable td,.crmAreas th,.crmAreas td{padding-left:11px;padding-right:11px}
+.crmTable th:first-child,.crmTable td:first-child,.crmAreas th:first-child,.crmAreas td:first-child{padding-left:23px}
+.crmTable td:last-child,.crmTable th:last-child,.crmAreas td:last-child,.crmAreas th:last-child{padding-right:23px}
+.crmTable td{height:65px}
+.crmTable small{display:block;font-size:12px;margin-top:3px}
+.crmTable td:nth-child(2){max-width:155px}
+.personName{font-weight:600;color:var(--ink);font-size:14px;text-overflow:ellipsis;max-width:150px;overflow:hidden;display:block;text-align:left}
+.personName:hover{color:var(--green)}
+.crmTable .num{font-size:14px}
+.crmTable td:last-child,.crmTable th:last-child,.crmAreas td:last-child,.crmAreas th:last-child{position:sticky;right:0;background:white;z-index:1}
+.crmTable th:last-child,.crmAreas th:last-child{background:#f7f9fa}
+.crmTable tr:hover td:last-child,.crmAreas tr:hover td:last-child{background:#f9fcfb}
+.identity,.personRef{display:flex;align-items:center;gap:14px}
+.identity h2{font-size:19px}.identity .badge{vertical-align:middle;margin-left:6px}
+.personAvatar{width:47px;height:47px;border-radius:50%;background:#dbf3e9;display:grid;place-items:center;color:#087b60;font-weight:600;font-size:21px;flex:none}
+.personStats,.crmFacts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:18px 17px;background:#f2f8f6;border-radius:10px;margin:20px 0 0}
+.personStats b{display:block;font-size:16px;margin-top:5px}
+.crmFacts{grid-template-columns:1fr 1fr;margin:0;gap:40px;background:none;padding:6px 2px 0}
+.crmFacts dl{font-size:13px;gap:7px}
+.crmFacts dd small{display:inline-block;margin-left:5px}
+.customerNote,.followIntro{background:#f6f8f9;border-radius:8px;padding:12px 14px}
+.personRef{justify-content:space-between;background:#f3f9f7;border-radius:8px;padding:12px;flex-wrap:wrap}
+.personRef button:first-child{white-space:normal;text-align:left}
+.visits{max-height:190px;overflow:auto}
+.visits>div{padding:10px 0;display:flex;gap:20px;align-items:baseline;border-bottom:1px solid var(--div)}
+.visits small{white-space:nowrap}
+.visits span{white-space:pre-wrap}
+.historyTable td,.historyTable th{padding:8px 9px}
+.followIntro,.orderCustomer{margin-bottom:18px}
+.orderCustomer p{margin-top:13px}
+.orderCustomer input[readonly]{background:#f4f7f7;color:#4b6763}
+#similar:not(:empty){margin:12px 0;display:grid;gap:8px;justify-items:start}
+#similar .link{white-space:normal;text-align:left;margin:0}
+.field textarea{resize:vertical;border:1px solid #dce3e5;border-radius:8px;min-height:95px;font:inherit;padding:11px;color:inherit}
+.field textarea:focus{outline:1px solid var(--green)}
+.pick{margin:15px 0}
+.pick select{margin-top:10px;height:160px;padding:4px;width:100%}
+.pick option{padding:6px;border-radius:4px}
+.pick option:checked{background:#d5f1e6;color:var(--green)}
+@media(max-width:1100px){
+  .crmTable td:last-child,.crmTable th:last-child,.crmAreas td:last-child,.crmAreas th:last-child{box-shadow:-7px 0 8px -8px #2e51484d;padding-right:12px}
+  .crmTable .link+.link{margin-left:9px}
+  .crmBar .search{max-width:none}
+}
+@media(max-width:680px){
+  .crmHead .tabs button{font-size:13px;padding:6px 12px}
+  .personStats{grid-template-columns:1fr 1fr}
+  .crmFacts{display:block;padding:15px 0 10px}
+  .crmFacts dl{padding:0;margin-bottom:7px}
+  .identity{gap:9px}.identity h2{font-size:17px}
+  .crmTable td:first-child,.crmTable th:first-child{padding-left:14px}
+  .crmTable td,.crmTable th{padding:7px 10px}
+  .crmTable td:last-child,.crmTable th:last-child{position:static}
+  .crmTable td:nth-child(2){max-width:100px}
+  .crmBar select{width:calc(50% - 5px);max-width:none}
+  .crmBar .search{flex-basis:100%}
+  .crmHead{align-items:flex-start;padding-bottom:0}
+  .personAvatar{width:39px;height:39px}
+}

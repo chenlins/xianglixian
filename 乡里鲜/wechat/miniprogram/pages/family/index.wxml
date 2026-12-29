@@ -1,0 +1,78 @@
+<import src="../../shared.wxml"/>
+<template wx:if="{{!signed}}" is="signin" data="{{testable,label,loginText}}"/>
+<view wx:else class="page">
+  <view class="between"><view class="heading">定期订购</view><text class="muted">{{label}}</text></view>
+  <view wx:if="{{error}}" class="warning" bindtap="refresh">{{error}} · 点此重试</view>
+  <block wx:if="{{panel==='form'}}">
+    <view class="card">
+      <view class="between"><view class="strong">{{edit?'修改后续期次':renew?'续订':'选购家庭套餐'}}</view><text class="link" bindtap="close">返回</text></view>
+      <picker range="{{plans}}" range-key="title" value="{{index}}" data-key="index" bindchange="field"><view class="box spaced">{{plans[index].title}} ›</view></picker>
+      <view wx:if="{{index}}" class="muted spaced">{{plans[index].goods}}</view>
+      <block wx:else>
+        <view class="muted spaced">自选商品，每期按固定价搭配</view>
+        <view class="between task" wx:for="{{specs}}" wx:key="index">
+          <text>{{item.name}} · {{item.fee}}/{{item.label}}</text>
+          <input class="smallNum" type="number" value="{{item.count}}" data-key="spec" data-i="{{index}}" bindinput="field"/>
+        </view>
+      </block>
+      <view class="between task">每期份数<input class="smallNum" type="number" value="{{copies}}" data-key="copies" bindinput="field"/></view>
+      <view class="between task">订购期数<input class="smallNum" type="number" value="{{count}}" disabled="{{edit}}" data-key="count" bindinput="field"/></view>
+      <view class="between task">每隔<input class="smallNum" type="number" value="{{step}}" data-key="step" bindinput="field"/><picker range="{{cycles}}" value="{{cycle}}" data-key="cycle" bindchange="field"><view class="link">{{cycles[cycle]}} ›</view></picker></view>
+      <picker mode="date" value="{{start}}" start="{{today}}" data-key="start" bindchange="field"><view class="between task">首次自提<text class="link">{{start}} ›</text></view></picker>
+      <block wx:if="{{!edit}}">
+        <picker range="{{stores}}" range-key="name" value="{{point}}" data-key="point" bindchange="field"><view class="between task">自提门店<text class="link">{{stores[point].name || '暂无门店'}} ›</text></view></picker>
+        <picker range="{{modes}}" value="{{mode}}" data-key="mode" bindchange="field"><view class="between task">付款方式<text class="link">{{modes[mode]}} ›</text></view></picker>
+        <input class="box spaced" placeholder="称呼" value="{{name}}" maxlength="32" data-key="name" bindinput="field"/>
+        <input class="box spaced" placeholder="手机号" type="number" maxlength="11" value="{{phone}}" data-key="phone" bindinput="field"/>
+        <input class="box spaced" placeholder="小区（选填）" value="{{community}}" maxlength="50" data-key="community" bindinput="field"/>
+      </block>
+      <view class="strong spaced">{{per}} / 期 · 合计 {{sum}}</view>
+      <view class="muted gap">付款后提前 {{plans[index].lead}} 天出单。跳过将顺延，未出单可申请退款。</view>
+      <view class="warning" wx:if="{{edit && oldPrice!==price}}">改价后原未出单已付款待退，按新价另付。</view>
+      <button class="primary spaced" bindtap="submit">{{edit?'确认修改':'确认订购'}}</button>
+    </view>
+  </block>
+  <block wx:elif="{{current}}">
+    <view class="card">
+      <view class="between"><view class="strong">{{current.title}} · #{{current.id}}</view><text class="link" data-id="0" bindtap="view">全部订购</text></view>
+      <view class="muted spaced">{{current.point}} · {{current.cycleText}} · {{current.status}}</view>
+      <view class="gap">{{current.mode==='once'?'一次付清':'逐期付款'}} · 未出单已付 {{current.unusedText}}</view>
+      <view class="muted gap" wx:if="{{current.unpaid}}">剩余待付 {{current.unpaidText}}{{current.mode==='part'?'，按期主动支付':''}}</view>
+      <view wx:for="{{current.bills}}" wx:key="id" class="task">
+        <view>{{item.period}} · {{item.wepay.refund?'退款处理中':item.due?'待退':'待付'}} {{item.text}}</view>
+        <block wx:if="{{item.status==='unpaid' && !current.paused}}">
+          <button wx:if="{{item.wepay.available}}" class="primary gap" bindtap="payment" data-id="{{item.id}}">{{item.wepay.mode==='mock'?'模拟支付':'微信支付'}} {{item.text}}</button>
+          <view wx:else class="muted">请联系商家确认收款</view>
+          <button wx:if="{{item.wepay.status==='wait'}}" class="outline gap" bindtap="closePayment" data-id="{{item.id}}">查单并关闭未付交易</button>
+        </block>
+      </view>
+      <picker wx:if="{{current.paused}}" mode="date" value="{{nextDate}}" start="{{today}}" bindchange="resumeDate"><view class="box spaced">恢复后首次提货 {{nextDate}} ›</view></picker>
+      <view class="flex spaced familyActions">
+        <block wx:if="{{current.next}}">
+          <button class="outline" bindtap="manage" data-act="{{current.paused?'resume':'pause'}}">{{current.paused?'恢复':'暂停'}}</button>
+          <button class="outline" bindtap="form" data-kind="edit">修改套餐</button>
+          <button class="outline" bindtap="manage" data-act="cancel">提前取消</button>
+        </block>
+        <button class="outline" bindtap="form" data-kind="renew">续订</button>
+      </view>
+    </view>
+    <view class="card" wx:for="{{current.slots}}" wx:key="no">
+      <view class="between"><view class="strong">第 {{item.no}} 期 · {{item.date}}</view><text>{{item.status}}</text></view>
+      <view class="muted spaced">{{item.goods}}</view>
+      <view class="between spaced">{{item.price}}<text wx:if="{{item.order}}" class="link" data-id="{{item.order}}" bindtap="order">订单与提货码 ›</text><text wx:elif="{{!item.cancelled}}" class="link" bindtap="manage" data-act="skip" data-no="{{item.no}}">跳过本期</text></view>
+    </view>
+  </block>
+  <block wx:elif="{{ready}}">
+    <view wx:for="{{subs}}" wx:key="id" class="card" data-id="{{item.id}}" bindtap="view">
+      <view class="between"><view class="strong">{{item.title}} · #{{item.id}}</view><text class="link">查看 ›</text></view>
+      <view class="muted spaced">{{item.status}} · {{item.point}} · {{item.cycleText}} · {{item.count}} 期</view>
+      <view wx:if="{{item.due}}" class="gap">待退 {{item.dueText}}</view>
+    </view>
+    <view class="strong spaced">开始新订购</view>
+    <view class="card" wx:for="{{plans}}" wx:key="id">
+      <view class="between"><view class="strong">{{item.title}}</view><text>{{item.id?item.fee+' / 期':'自由搭配'}}</text></view>
+      <view class="muted spaced">{{item.goods || '挑选每周或每月需要的商品和数量'}}</view>
+      <button class="outline spaced" data-id="{{item.id}}" bindtap="form">{{item.id?'订购套餐':'自选商品订购'}}</button>
+    </view>
+  </block>
+</view>

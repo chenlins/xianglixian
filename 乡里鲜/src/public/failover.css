@@ -1,0 +1,23 @@
+.haLab{background:#fff1d8;color:#85510d;text-align:center;font-size:13px;padding:8px}
+.haTop,.haBottom,.haHealth,.haNode>div,.haBottom>div{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.haTop,.haHealth,.haBottom{padding:16px 22px;color:#526a60;font-size:13px}
+.haTop b{font-size:15px;color:#1f4035}
+.haTop a{color:#116b55;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.haTop>span:last-child{margin-left:auto}
+.haPair{display:grid;grid-template-columns:minmax(0,1fr) 172px minmax(0,1fr);padding:2px 22px 0;align-items:center}
+.haNode{background:#eef6f1;color:#34574b;border-radius:14px;padding:18px 22px;line-height:1.6}
+.haNode>div,.haHealth{justify-content:space-between}
+.haNode>div{font-size:14px}
+.haNode>strong,.haNode>small,.haArrow>small{display:block}
+.haNode>strong{font-size:25px;margin:6px 0}
+.haNode>small{font-size:13px;opacity:.88}
+.haPrimary{background:#164e43;color:white}
+.haPrimary>small{color:#d4eee1;opacity:1}
+.haArrow{display:grid;justify-items:center;gap:7px;color:#14684f;font-size:14px;background:linear-gradient(90deg,#d4e6db 0 25%,transparent 25% 75%,#d4e6db 75%) 50% 11px/100% 1px no-repeat}
+.haArrow small{color:#687e75}
+.haBottom,.haHint{background:#f4f8f5;line-height:1.7}
+.haBottom>span{flex:1;min-width:240px}
+.haReport,.haHint{padding:14px 22px;overflow-wrap:anywhere;color:#536b60;font-size:13px}
+.haReport p{margin:10px 0}
+@media(max-width:900px){.haPair{grid-template-columns:minmax(0,1fr) 112px minmax(0,1fr);padding:0 12px}.haNode{padding:14px}.haTop,.haHealth,.haBottom{padding:13px}.haArrow{background:none}}
+@media(max-width:600px){.haPair{grid-template-columns:1fr;gap:10px}.haArrow{display:flex;justify-content:center}.haTop>span:last-child{margin-left:0}.haHealth{gap:9px}.haBottom>span{min-width:0;flex:auto}.haTop{gap:7px}}

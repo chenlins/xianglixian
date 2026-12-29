@@ -1,0 +1,37 @@
+.dr{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);--muted:#62757c}
+.drDates,.drTitle,.drMeta,.drConfig,.drConfig label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.drDates{gap:7px}
+.drDates #dailyDate{width:155px}.drConfig #dailyTime{width:124px}
+.drPlan th:nth-child(2),.drPlan td:nth-child(2){background:#f0f9f5}
+.drPlan th:nth-child(2){color:#08765b}
+.drPlan .drNote{display:none}
+@media(max-width:760px){.drPlan .drNote{display:block;padding:0 16px 6px;margin:0;font-size:12px}.drPlan th,.drPlan td{padding-left:10px;padding-right:10px}.drPlan>.drTitle{padding-bottom:5px}}.drDates input,.drDates select,.drConfig input{padding:0 11px}.drArrow{width:36px;padding:0}
+.drMeta{color:var(--muted);font-size:12px;margin-left:auto;gap:7px}.drMeta b{color:var(--green);font-weight:600}
+.drConfig{padding:16px 22px}.drConfig span{font-size:13px;color:var(--muted)}.drEmpty{padding:48px 20px;text-align:center}
+.drMetrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:20px 0}
+.drMetrics>div{padding:0 24px;border-right:1px solid var(--div);display:flex;flex-direction:column;gap:3px}
+.drMetrics>div:last-child{border:0}.drMetrics span,.drTitle>span,.dr p,.dr small{color:var(--muted)}
+.drMetrics strong{font-size:clamp(20px,1.95vw,30px);font-weight:650;overflow-wrap:anywhere;letter-spacing:-.025em}
+.drMetrics small,.drPlan small{font-size:12px;display:block}.dr .drRed{color:#b04734}
+.drAnalysis{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(350px,1fr)}
+.drSteps,.drTrend,.drLedger>div{padding:20px 24px;min-width:0}
+.drSteps,.drLedger>div+div{border-left:1px solid var(--div)}
+.drTitle{justify-content:space-between}.drTitle>span{font-size:13px}.drLegend{display:flex;align-items:center;gap:6px}
+.drLegend:before,.drLegend i{content:"";display:inline-block;width:10px;height:10px;background:#1b9579;border-radius:2px}
+.drLegend i{width:14px;height:3px;background:#b97127;margin-left:9px}
+.drGraph{display:block;width:100%;margin:16px auto 10px;max-height:235px;overflow:visible}
+.drGraph text{font-size:13px;text-anchor:middle}.drGraph .drTop{fill:#405451;font-size:12px}
+.drPoint:hover rect{fill:#3d987d}.dr p{font-size:13px;line-height:1.75;margin:8px 0 0;overflow-wrap:anywhere}.dr p.drFoot{margin:0 2px 16px}
+.drSteps>.drTitle{margin-bottom:6px}.drTip{background:none;height:auto;padding:12px 0;display:grid;grid-template-columns:26px 1fr 18px;width:100%;white-space:normal;text-align:left;border:0;border-radius:0;align-items:start}
+.drTip+.drTip{border-top:1px solid var(--div)}.drTip:hover{background:#f6fbf9}.drTip>span:first-child,.drNeed{color:var(--green);font-weight:650}.drTip small{font-size:13px;display:block;font-weight:400;margin-top:3px;line-height:1.6;overflow-wrap:anywhere}
+.drTip svg{color:var(--muted);align-self:center}.drSteps .link{margin-top:4px}
+.drPlan>.drTitle{padding:18px 24px}.drPlan td,.drPlan th{padding:12px 14px;text-align:right}
+.drPlan td:first-child,.drPlan th:first-child{padding-left:24px;text-align:left}.drPlan td:last-child,.drPlan th:last-child{padding-right:24px}
+.drPlan td b{font-weight:600}.drPlan>p,.drMethod{padding:12px 24px 16px}.drMethod{border-top:1px solid var(--div)}
+.drMethod details{margin-top:9px}.drMethod summary{color:var(--green);cursor:pointer;font-size:13px}.drLedger{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.drLedger dl{margin:12px 0 0}.drLedger dl div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:5px 0}
+.drLedger dt{color:var(--muted);font-size:13px}.drLedger dd{margin:0;font-weight:600;text-align:right}
+@media(max-width:1150px){.drMetrics>div,.drLedger>div,.drSteps,.drTrend{padding-left:16px;padding-right:16px}.drMeta{margin-left:0}.drAnalysis{grid-template-columns:minmax(0,1fr) minmax(300px,1fr)}}
+@media(max-width:990px){.drLedger{grid-template-columns:1fr 1fr}.drLedger>div:last-child{border:0;border-top:1px solid var(--div);grid-column:1/-1}.drMetrics{grid-template-columns:repeat(2,minmax(0,1fr));padding:0}.drMetrics>div{padding:14px 16px}.drMetrics>div:nth-child(-n+2){border-bottom:1px solid var(--div)}.drMetrics>div:nth-child(2n){border-right:0}}
+@media(max-width:760px){.dr{gap:13px}.drAnalysis,.drLedger{grid-template-columns:minmax(0,1fr)}.drSteps,.drLedger>div+div{border-left:0;border-top:1px solid var(--div)}.drDates select{width:112px}.drMeta{font-size:11px}.drDates input{max-width:148px}.drSteps,.drTrend,.drLedger>div,.drMethod,.drConfig,.drPlan>.drTitle{padding:16px}.drMetrics small{font-size:11px}.drMetrics>div{padding:12px}.drGraph text{font-size:17px}.drGraph .drTop{font-size:15px}.drTitle>span{font-size:12px}#dailyActions{gap:5px;flex-wrap:wrap}#dailyActions button{padding:0 9px;font-size:12px}.drPlan td:first-child,.drPlan th:first-child{position:sticky;left:0;background:#f8fbfa;padding-left:14px;box-shadow:1px 0 var(--div)}}
+

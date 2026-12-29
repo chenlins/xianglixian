@@ -1,0 +1,36 @@
+.xlSign{min-height:100dvh;display:grid;place-items:center;padding:24px 16px;background:#f2f6f5}
+.xlSign form{background:white;border:1px solid var(--div);border-radius:16px;width:min(408px,100%);padding:32px 36px;box-shadow:0 12px 50px #142f2410}
+.xlLogo,.xlWho,.xlLine,.xlSearch{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.xlLogo{font-size:20px;font-weight:700;color:var(--green);margin-bottom:28px}
+.xlLogo img{width:33px}
+.xlSign p,.xlHelp,.xlMeta p{color:var(--sub);font-size:13px;line-height:1.8;margin:8px 0 14px}
+.xlSign label{margin-top:16px}.xlSign input,.xlSign .primary{height:43px}.xlSign .primary{width:100%}
+.xlSign small{display:block;text-align:center;margin:22px auto 0}.xlSign .err{margin:12px 0;padding:0}
+.xlSign .link{margin-top:12px}.xlFields{display:grid;gap:14px}
+.xlWho{padding:0 6px;flex-wrap:nowrap;max-width:190px}.xlWho span+span{overflow:hidden;text-overflow:ellipsis;max-width:10em}
+.xlAccount .link{margin-right:auto}.xlTeam .bar,.xlWork .bar{justify-content:space-between;flex-wrap:wrap;gap:14px}
+.xlTeam .tabs{max-width:100%;overflow:auto}.xlTeam .tabs button{height:32px}
+.xlSearch,#xlQuery{padding:16px 20px;border-top:1px solid var(--div)}
+.xlSearch input,.xlLine input[type=search]{width:min(275px,100%)}.xlLine input[type=date]{width:150px}
+.xlWrap{max-width:300px;min-width:126px;overflow-wrap:anywhere;white-space:normal;line-height:1.65}
+.xlLine input:is([type=radio],[type=checkbox]),.xlMatrix input,.xlCheck input{width:17px;height:17px;vertical-align:middle;accent-color:var(--green);margin:0;cursor:pointer}
+.xlLine label,.xlCheck{display:flex;align-items:center;gap:6px;cursor:pointer}
+.xlShops{padding:16px;margin:15px 0;border:1px solid var(--div);border-radius:10px;gap:14px 20px}
+.xlMatrix{overflow:auto;max-height:54dvh;border:1px solid var(--div);border-radius:8px}
+.xlMatrix thead th{position:sticky;top:0;background:#f3f7f6;z-index:1}.xlMatrix th,.xlMatrix td{padding:10px 8px;text-align:center}
+.xlMatrix th:first-child,.xlMatrix td:first-child,.xlMatrix td:last-child,.xlMatrix th:last-child{text-align:left;padding-left:14px}
+.xlMatrix tr:has(:checked){background:#f3fbf8}
+.xlDiff{display:grid;grid-template-columns:24% 38% 38%;font-size:13px;overflow:auto;max-height:63dvh}
+.xlDiff>*{padding:11px;border-bottom:1px solid var(--div);min-width:0;overflow-wrap:anywhere}
+.xlDiff b{position:sticky;top:0;background:#eff4f3}.xlDiff pre{white-space:pre-wrap;margin:0;font:inherit;max-height:290px;overflow:auto}
+.xlDiff pre:nth-child(3n){background:#f2faf6;color:#09664e}
+.xlDiff small{font-size:11px}.xlMeta{overflow-wrap:anywhere}
+.xlWork .xlLine{padding:16px 18px}.xlWork .summary{flex-wrap:wrap}
+.xlWorkHead{display:flex;align-items:center;gap:12px;min-width:0}.xlWorkHead small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40vw}
+.xlSale{display:grid;grid-template-columns:minmax(120px,1fr) 84px auto;gap:8px;margin-top:10px;align-items:center}
+.xlSale select{width:100%}.xlWork .xlWrap{max-width:320px}
+.xlFields,.xlTeam,.xlWork{animation:xl-in .16s ease-out}
+@keyframes xl-in{from{opacity:.2;transform:translateY(3px)}}
+.xlStaff [data-daily=settings],.xlStaff [data-daily=rebuild],.xlStaff [data-fc=calendar],.xlStaff [data-act=profile],.xlStaff [data-care=schedule],.xlStaff [data-care=log],.xlStaff [data-desk=new],.xlStaff [data-desk^="edit:"],.xlStaff [data-desk^="toggle:"],.xlStaff [data-desk^="remove:"],.xlRead [data-desk=take],.xlRead [data-desk=resume],.xlRead .dsBottom{display:none}
+@media(max-width:700px){.xlSign form{padding:24px}.xlWho span+span{max-width:5em}.xlWho{gap:3px;padding:0}.xlTeam .tabs button{padding-inline:9px}.xlSearch,#xlQuery{padding:14px}.xlDiff>*{padding:7px}.xlMatrix td,.xlMatrix th{padding:8px}.xlSearch input,.xlLine input[type=search]{width:100%}.xlLine input[type=date]{flex:1;min-width:123px;width:135px}.xlWork .xlLine select{width:100%}.xlWorkHead small{max-width:30vw}}
+@media(prefers-reduced-motion:reduce){.xlFields,.xlTeam,.xlWork{animation:none}}

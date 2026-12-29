@@ -1,0 +1,178 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {fresh,demo,change,restoreBook,total,stats,dateStr,shift} from '../src/public/domain.js'
+import {fundState,fundAlerts,cashSummary,balanceAt,openItems,exportFunds,reconcileDay} from '../src/public/funds.js'
+import {buildLedger,summarize} from '../src/public/profit.js'
+
+const day=dateStr(),yesterday=shift(day,-1)
+function setup(){
+  const db=fresh(),run=a=>change(db,a,true),fund=(action,p)=>run({op:'funds',action,...p})
+  const save=(k,p,id)=>run({op:'save',k,p,id})
+  save('suppliers',{name:'黄舣'})
+  save('stores',{name:'张坝',rate:500,piece:50})
+  const state=()=>fundState(db.funds)
+  const report=(id=0)=>cashSummary(state(),'2000-01-01',day,id)
+  const check=(id,actual,date=day)=>{
+    const {balance,stamp}=balanceAt(state(),id,date)
+    fund('check',{account:id,expected:balance,actual,date,stamp,note:'收款记录核对'})
+  }
+  const edit=(opening)=>fund('account',{account:1,name:'备用金',type:'现金',opening})
+  const transfer=(n,nonce='001',other=2)=>fund('transfer',{amount:-n,date:day,account:1,other,nonce,note:'调拨'})
+  const expense=(amount,id,date=day)=>save('expenses',{date,category:'人工帮工',amount,note:'包装人工'},id)
+  const order=()=>{
+    save('orders',{store:2,customer:'林姐',date:shift(day,1),status:'unpaid',lines:[{kind:'chicken',qty:1,cost:9000,price:13000,batch:'A',supplier:1}]})
+    return db.orders[0].id
+  }
+  const audit=()=>assert.deepEqual(restoreBook(structuredClone(db)),db)
+  return {db,run,fund,state,report,check,edit,transfer,expense,order,audit}
+}
+test('多账户转账两边同变，合计守恒，禁止透支、同户和重复提交，投入和取出不动利润',()=>{
+  const {db,fund,state,report,edit,transfer,audit}=setup()
+  edit(500000)
+  fund('account',{type:'银行卡',name:'经营卡',opening:4000})
+  assert.equal(state().accounts.length,6)
+  transfer(90123,'T1',6)
+  assert.equal(report(6).closing,94123)
+  assert.equal(report(1).closing,409877)
+  assert.deepEqual([report().closing,report().net,report().incoming,report().outgoing],[504000,0,90123,90123])
+  const snapshot=structuredClone(db)
+  assert.throws(()=>transfer(1,'T1'),/已登记/)
+  assert.throws(()=>transfer(1,'T2',1),/账户/)
+  assert.throws(()=>transfer(409878,'T3'),/余额不足/)
+  assert.deepEqual(db,snapshot)
+  fund('capital',{account:6,amount:-3000,nonce:'W1',note:'取回投入',date:day})
+  assert.equal(report().net,0)
+  assert.equal(report().closing,501000)
+  assert.equal(summarize(buildLedger(db)).profit,0)
+  audit()
+})
+test('预订仅应收，实际收款日与交付日分开，核销不二次记账，佣金计提不付款，已付退款扣回',()=>{
+  const {db,run,order,report,audit}=setup(),id=order()
+  assert.equal(openItems(db,total).expected,13000)
+  assert.equal(report().rows.length,0)
+  const move=to=>run({op:'move',ids:[id],to,fundAccount:3})
+  move('paid');move('packed');move('done')
+  assert.equal(report(3).income,13000)
+  assert.equal(report().rows.length,1)
+  assert.equal(openItems(db,total).due,700)
+  const base=stats(db.orders).profit
+  run({op:'storePay',date:day,store:2,amount:700,cash:700,credit:0,items:[{id,limit:700}],method:'微信',ref:'门店实付'})
+  assert.equal(stats(db.orders).profit,base)
+  assert.equal(report(2).closing,-700)
+  run({op:'refund',id,amount:1000,fundAccount:3})
+  assert.equal(openItems(db,total).held,50)
+  assert.equal(report(3).outgo,1000)
+  run({op:'refund',id,amount:12000,lost:true,fundAccount:3})
+  assert.equal(report().closing,-700)
+  assert.equal(openItems(db,total).held,700)
+  assert.equal(summarize(buildLedger(db)).profit,-9000)
+  audit()
+})
+test('日常支出改价、改日、删除仅冲差额。补录与更正账户后原对账提示复核',()=>{
+  const {db,run,edit,expense,report,check,state,audit}=setup()
+  edit(100000)
+  expense(1900)
+  const id=db.expenses[0].id
+  check(1,98100)
+  assert.equal(fundAlerts(state()).length,0)
+  expense(1700,id)
+  assert.equal(report().outgo,1700)
+  assert.equal(reconcileDay(state(),1,day).status,'需复核')
+  check(1,98200)
+  assert.equal(reconcileDay(state(),1,day).diff,-100)
+  assert.equal(report().closing,98300)
+  expense(1700,id,yesterday)
+  assert.equal(balanceAt(state(),1,yesterday).balance,98300)
+  assert.equal(reconcileDay(state(),1,day).status,'需复核')
+  run({op:'delete',k:'expenses',id})
+  assert.equal(report().closing,100000)
+  assert.equal(report().outgo,0)
+  audit()
+})
+test('改归属保留痕迹，防止无效账户、伪造业务流水及损坏的备份',()=>{
+  const {db,expense,edit,check,report,state,fund,audit}=setup()
+  edit(10000);expense(101)
+  check(1,9899)
+  const row=state().rows[0]
+  fund('assign',{row:row.id,account:4,note:'实际用银行卡'})
+  assert.equal(report(1).closing,10000)
+  assert.equal(report(4).closing,-101)
+  assert.equal(reconcileDay(state(),1,day).status,'需复核')
+  assert.equal(state().moved.length,1)
+  assert.throws(()=>fund('auto',{amount:100}),/不支持/)
+  assert.throws(()=>fund('assign',{row:row.id,account:777,note:'错'}))
+  assert.throws(()=>fund('check',{account:1,expected:0,actual:0,stamp:0,date:day}),/余额/)
+  for(const corrupt of [b=>b.funds.events.pop()&&b.funds.events.splice(1,1),b=>b.funds.events[1].amount--,b=>b.funds.events[1].account=9,b=>b.funds.events.push(b.funds.events[0])]){
+    const p=structuredClone(db);corrupt(p);assert.throws(()=>restoreBook(p))
+  }
+  audit()
+})
+test('定金、留款、再抵扣、采购退回与一次批量实付只记外部资金',()=>{
+  const {db,run,report,audit}=setup()
+  const buy=(action,v)=>run({op:'purchase',action,...v})
+  const create=(amount=0)=>{
+    buy('create',{lines:[{supplier:1,kind:'egg',qty:100,cost:100}],eta:day,funding:amount?[{supplier:1,amount,kind:'deposit',method:'微信'}]:[]})
+    return db.purchases[0].id
+  }
+  const a=create(5000)
+  assert.equal(openItems(db,total).held,5000)
+  buy('close',{id:a,keep:true,note:'转留款'})
+  buy('withdraw',{id:a,amount:1000,date:day,method:'支付宝'})
+  const b=create(),c=create()
+  for(const id of [b,c])buy('receive',{id,date:day,items:[{kind:'egg',qty:100,cost:100}]})
+  assert.equal(openItems(db,total).due,20000)
+  assert.equal(openItems(db,total).held,4000)
+  buy('batch',{supplier:1,items:[b,c].map(id=>({id,limit:10000})),amount:20000,auto:true,date:day,cash:16000,credit:4000,method:'银行转账',ref:'JS1'})
+  assert.equal(report().rows.length,3)
+  assert.equal(report(4).outgo,16000)
+  assert.equal(report(3).income,1000)
+  assert.equal(report().net,-20000)
+  assert.equal(openItems(db,total).due,0)
+  assert.equal(openItems(db,total).held,0)
+  assert.equal(stats(db.orders).profit,0)
+  audit()
+})
+test('启用前的旧单只作期初参考，启用后的退款只扣本次金额',()=>{
+  const db=demo(),o=db.orders.find(o=>o.status==='done')
+  const f=exportFunds(db,total)
+  assert.ok(f.base.length)
+  assert.equal(fundState(f).rows.length,0)
+  change(db,{op:'refund',id:o.id,amount:101},true)
+  assert.equal(cashSummary(fundState(db.funds),day,day).net,-101)
+  assert.deepEqual(restoreBook(db),db)
+})
+
+test('同笔支出多次调整后更正归属及撤销，不残留虚假转账',()=>{
+  const {db,expense,report,state,fund,run,audit}=setup()
+  expense(5400)
+  const id=db.expenses[0].id
+  expense(7500,id)
+  fund('assign',{row:state().rows[0].id,account:2,note:'整笔微信支付'})
+  assert.equal(report(1).closing,0)
+  assert.equal(report(2).closing,-7500)
+  run({op:'delete',k:'expenses',id})
+  assert.equal(report(1).closing,0)
+  assert.equal(report(2).closing,0)
+  audit()
+})
+test('采购退款回原渠道，多微信账户按默认或指定来源，错误类型回滚',()=>{
+  const {db,fund,run,state,report,audit}=setup()
+  fund('account',{name:'备用微信',type:'微信',opening:50000})
+  fund('routes',{defaults:{...state().defaults,微信:6}})
+  const po=()=>run({op:'purchase',action:'create',eta:day,lines:[{supplier:1,kind:'egg',qty:20,cost:100}],funding:[{supplier:1,amount:1200,kind:'advance',method:'微信'}]})
+  po()
+  const id=db.purchases[0].id
+  assert.equal(report(6).outgo,1200)
+  run({op:'purchase',action:'close',id,note:'现金退回'})
+  assert.equal(openItems(db,total).expected,1200)
+  const cmd={op:'purchase',action:'pay',id,method:'微信',date:day,amount:-1200}
+  const before=structuredClone(db)
+  assert.throws(()=>run({...cmd,fundAccount:3}),/不一致/)
+  assert.deepEqual(db,before)
+  run({...cmd,fundAccount:2})
+  assert.equal(report(2).income,1200)
+  assert.equal(report().closing,50000)
+  assert.equal(openItems(db,total).expected,0)
+  assert.throws(()=>fund('assign',{row:state().rows[0].id,account:3,note:'错误尝试'}),/同类型/)
+  audit()
+})

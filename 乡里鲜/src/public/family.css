@@ -1,0 +1,10 @@
+.subDesk .bar{gap:10px;padding-block:14px;justify-content:flex-start}
+.subDesk .bar select,.subDesk .bar input{width:auto;max-width:100%}
+.subDesk .bar #subQuery{flex:1;min-width:min(100%,190px);max-width:340px}
+@media(max-width:620px){.subDesk .bar #subQuery{flex-basis:100%;max-width:none}}
+.subSku{display:grid;grid-template-columns:minmax(0,1fr) 74px auto;align-items:center;gap:8px;margin-bottom:12px}
+.subSku select,.subSku input{width:100%}.subSku input{text-align:center}.subSku select{padding-left:9px}
+.subTotals{padding:0 20px 16px;display:flex;flex-wrap:wrap;gap:12px;color:var(--sub);font-size:13px}
+.subTotals b{color:var(--green)}.subDetail .actions{margin:12px 0 20px;flex-wrap:wrap}
+.subDesk .ptNote,.subDetail .block{white-space:normal}
+.subDetail .block{max-width:200px}.subDesk td{height:65px}.subDesk .ptTabs button{flex-shrink:0}

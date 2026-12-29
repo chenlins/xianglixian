@@ -1,0 +1,3 @@
+.card.wages{color:white;background:#10533f}
+.wages .heading{font-size:56rpx;margin:14rpx 0 24rpx}
+.page{line-height:1.65}

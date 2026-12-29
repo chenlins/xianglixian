@@ -1,0 +1,36 @@
+(mini) {
+  @standard not path /wx/customer /wx/store /wx/driver
+  request_body @standard {
+    max_size 750KB
+  }
+  @evidence path /wx/customer /wx/store /wx/driver
+  request_body @evidence {
+    max_size 14680064
+  }
+  @public path /companies/live /wx/login /wx/logout /wx/customer /wx/store /wx/driver /wxpay/notify/pay /wxpay/notify/refund /health
+  handle @public {
+    reverse_proxy 127.0.0.1:5189 {
+      header_up Host 127.0.0.1:5189
+    }
+  }
+  respond 404
+}
+
+http://:8181 {
+  @local {
+    header Host 127.0.0.1:15186
+    not path /quit
+  }
+  @wrongOrigin {
+    header Origin *
+    not header Origin http://127.0.0.1:15186
+  }
+  route {
+    respond @wrongOrigin 403
+    reverse_proxy @local 127.0.0.1:5186 {
+      header_up Host 127.0.0.1:5186
+      header_up Origin "^http://127[.]0[.]0[.]1:15186$" "http://127.0.0.1:5186"
+    }
+    respond 403
+  }
+}

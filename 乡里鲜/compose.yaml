@@ -1,0 +1,31 @@
+name: xlx-pay-test
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes: [shopdata:/app/data, backups:/app/backups, mirror:/app/offsite-test]
+    environment:
+      XLX_PAY_DEMO: "on"
+      XLX_PAY_LIVE: "off"
+    ports:
+      - "127.0.0.1:15186:8181"
+      - "127.0.0.1:15443:8443"
+  proxy:
+    image: caddy:2-alpine
+    network_mode: "service:app"
+    restart: unless-stopped
+    volumes:
+      - ./deploy/Caddyfile.test:/etc/caddy/Caddyfile:ro
+      - ./deploy/routes.caddy:/etc/caddy/routes.caddy:ro
+      - tls:/data
+      - caddyconfig:/config
+volumes:
+  shopdata: {}
+  backups: {}
+  mirror: {}
+  tls: {}
+  caddyconfig: {}

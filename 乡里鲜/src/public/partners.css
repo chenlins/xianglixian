@@ -1,0 +1,45 @@
+.ptDesk{font-variant-numeric:tabular-nums}
+.ptTotal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:25px 0 18px;color:var(--sub);font-size:13px;row-gap:18px}
+.ptTotal>div{padding:0 22px;border-right:1px solid var(--div)}
+.ptTotal>div:last-child{border:none}
+.ptTotal strong{display:block;margin:7px 0;color:var(--ink);font-size:clamp(18px,1.7vw,26px);font-weight:650;overflow-wrap:anywhere}
+.ptTotal>div:first-child strong{color:var(--green)}
+.ptNote{display:block;line-height:1.7;font-size:12px;margin-top:3px;color:var(--sub);overflow:hidden;text-overflow:ellipsis}
+.ptNote.amber{color:#a6540a}
+.ptTabs{display:flex;gap:24px;padding:0 22px;border-bottom:1px solid var(--div);overflow:auto;margin-bottom:4px}
+.ptTabs button{padding:0;height:46px;border:0;border-radius:0;border-bottom:3px solid transparent;color:var(--sub);transition:color .14s,border-color .14s}
+.ptTabs .ptActive,.ptTabs button:hover{border-color:var(--green);font-weight:600;color:var(--green)}
+.ptBar{padding-block:14px;gap:10px}
+.ptBar small{margin-left:auto}
+.ptDesk select{max-width:100%}
+.ptDesk table td,.ptDesk table th{padding:12px 10px}
+.ptDesk .ptRank td{height:73px}
+.ptDesk tr>:first-child{position:sticky;left:0;z-index:1;box-shadow:1px 0 #edf0f1}
+.ptDesk tr>td:first-child{background:white}
+.ptDesk tr>th:first-child{background:#f7f9fa}
+.ptDesk tr:hover td{background:#f6faf8}
+.ptName{display:inline-block;max-width:158px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;font-weight:600}
+.ptIndex{display:inline-block;width:23px;color:var(--sub)}
+.ptBarLine{display:flex;align-items:baseline;justify-content:space-between;min-width:160px;gap:15px}
+.ptBarLine small{font-size:12px}
+.ptTrack{height:5px;border-radius:3px;background:#eef2f1;margin-top:9px;overflow:hidden}
+.ptTrack i{display:block;border-radius:3px;background:#239776;height:100%;transform-origin:left;animation:ptFill .25s ease-out}
+.ptTrack .ptLoss{background:#c66545}
+.ptGrade{display:inline-block;color:#536873;background:#eef2f4;font-size:12px;line-height:23px;padding:0 8px;border-radius:5px}
+.ptG1{background:#e2f6ed;color:#02684b}.ptG2{color:#975008;background:#fff3dc}.ptG3{color:#a3322b;background:#fff0ee}
+.ptFoot,.ptWhy{font-size:13px;color:#51656b;line-height:1.75;padding:16px 22px;border-top:1px solid var(--div)}
+.ptFoot summary{cursor:pointer;color:var(--green);margin-top:5px}
+.ptWhy{border:none;background:var(--soft);border-radius:8px;margin-bottom:15px}
+.ptPanel{overflow-wrap:anywhere}.ptPanel .actions{flex-wrap:wrap}
+.ptPanel h3{margin-top:22px}.ptRecord{border-top:1px solid var(--div);padding:14px 0}.ptRecord p{white-space:pre-wrap;margin:7px 0}
+.ptText{font:inherit;color:var(--ink);padding:10px;min-height:80px;border:1px solid var(--div);border-radius:8px;width:100%;resize:vertical}
+@keyframes ptFill{from{transform:scaleX(0)}}
+@media(prefers-reduced-motion:reduce){.ptTrack i{animation:none}}
+@media(max-width:760px){
+  .ptTotal{grid-template-columns:repeat(2,minmax(0,1fr));padding-top:17px}
+  .ptTotal>div{padding:0 13px}.ptTotal>div:nth-child(2n){border:none}
+  .ptTabs{gap:15px;padding:0 12px}.ptTabs button{font-size:13px;flex-shrink:0}
+  .ptDesk table td,.ptDesk table th{padding:10px}.ptName{max-width:93px}
+  .ptBarLine{min-width:123px;display:grid;gap:2px}
+  .ptBar small{margin:0}.ptFoot{padding:12px}
+}

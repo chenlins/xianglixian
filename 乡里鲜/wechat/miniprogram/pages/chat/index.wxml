@@ -1,0 +1,26 @@
+<import src="../../shared.wxml"/>
+<template wx:if="{{!signed}}" is="signin" data="{{testable,label,loginText}}"/>
+<view wx:else class="chatPage">
+  <view class="chatBar between"><text class="bold">{{status}}</text><text class="edition">{{label}}</text><text wx:if="{{mode==='auto' && ready}}" class="link" bindtap="human">转人工</text></view>
+  <view wx:if="{{error}}" class="warning" bindtap="refresh">{{error}} · 点击重试</view>
+  <scroll-view scroll-y class="chatScroll" scroll-into-view="{{anchor}}">
+    <view class="chatBody">
+      <view wx:if="{{more}}" class="link earlier" bindtap="older">查看更早消息</view>
+      <view wx:else class="welcome"><view class="bold">您好，有什么想问的？</view><view class="muted">我可以查商品、提货和您的订单。可随时转人工，请勿发送密码或提货码。</view></view>
+      <view wx:for="{{messages}}" wx:key="id" id="msg{{item.id}}" class="lineMsg {{item.sender}}">
+        <view class="stamp">{{item.who}}　{{item.time}} {{item.sender==='customer'?item.orderNo:''}}</view>
+        <text class="talk" user-select>{{item.text}}</text>
+      </view>
+      <view id="end{{messages.length?messages[messages.length-1].id:0}}" class="edge"></view>
+    </view>
+  </scroll-view>
+  <view wx:if="{{ready}}" class="chatFoot">
+    <picker range="{{options}}" range-key="label" value="{{idx}}" bindchange="scope">
+      <view class="context">{{options[idx].label}}　﹀</view>
+    </picker>
+    <view class="quick" wx:if="{{mode==='auto'}}">
+      <text class="chip" wx:for="{{choices}}" wx:key="*this" bindtap="send" data-text="{{item}}">{{item}}</text>
+    </view>
+    <view class="between compose"><input maxlength="500" value="{{text}}" placeholder="例如，鸡蛋一盒多少钱？" confirm-type="send" bindinput="type" bindconfirm="send"/><button class="primary" bindtap="send">发送</button></view>
+  </view>
+</view>

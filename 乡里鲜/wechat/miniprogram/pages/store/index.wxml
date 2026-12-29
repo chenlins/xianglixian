@@ -1,0 +1,208 @@
+<import src="../../shared.wxml"/>
+<view class="between" style="padding:18rpx 32rpx;background:#fff"><text>{{companyName}}</text><text class="link" bindtap="switchCompany">切换公司</text></view>
+<navigator url="/pages/driver/index" class="between" style="background:#e3f4ec;padding:26rpx 32rpx;color:#08684f"><text class="strong">司机工作台</text><text>领取车次与配送任务  ›</text></navigator>
+<template wx:if="{{!signed}}" is="signin" data="{{testable,label,loginText,shop:true}}"/>
+<view wx:else class="page">
+  <view wx:if="{{error}}" class="warning" bindtap="refresh">{{error}} · 点此刷新</view>
+  <view wx:if="{{!store}}" class="card">
+    <view class="between"><view class="heading">进入自提门店</view><text class="edition">{{label}}</text></view>
+    <block wx:if="{{stores.length}}">
+      <view class="label">选择门店</view>
+      <picker range="{{stores}}" range-key="name" value="{{index}}" bindchange="choose"><view class="field between">{{stores[index].name}} <text>﹀</text></view></picker>
+      <view class="muted gap">{{stores[index].address}}</view>
+      <block wx:if="{{stores[index].personal || useStaff}}">
+        <view class="label">员工账号</view><input class="field" data-key="login" value="{{login}}" bindinput="field" maxlength="32" placeholder="请输入员工账号"/>
+        <view class="label">员工密码</view><input class="field" password data-key="password" value="{{password}}" bindinput="field" maxlength="128" placeholder="首次使用请先在管理后台改密"/>
+      </block>
+      <block wx:elif="{{live}}"><view class="label">本店访问码</view><input class="field" password data-key="access" value="{{access}}" bindinput="field" placeholder="请向管理员领取"/></block>
+      <view wx:else class="box spaced">演示门店可直接进入，正式门店需要访问码。</view>
+      <view class="link gap" wx:if="{{!stores[index].personal}}" bindtap="toggleStaff">{{useStaff?'返回原登录方式':'改用员工账号'}}</view>
+      <button class="primary full spaced" bindtap="loginStore">进入门店</button>
+    </block>
+    <view class="tip" wx:else>请先在管理后台添加并启用门店</view>
+  </view>
+  <block wx:else>
+    <view class="between"><text class="heading">{{store.name}} {{employee}}</text><text class="link" bindtap="exit">切换门店</text></view>
+    <view wx:if="{{store.location}}" class="link gap" bindtap="navigateStore">本店地图 ›</view>
+    <view wx:if="{{lossHistory.length}}" class="card">
+      <view class="between" bindtap="toggleLossHistory"><text class="strong">本店配送货损 · 最近 {{lossHistory.length}} 条</text><text class="link">{{showLossHistory?'收起':'查看'}}</text></view>
+      <block wx:if="{{showLossHistory}}"><view class="task" wx:for="{{lossHistory}}" wx:key="id">
+        <view wx:if="{{item.summary}}" class="strong">{{item.summary}}</view><view>订单 #{{item.order}}　<text wx:if="{{item.batchId}}">联合单 HD{{item.batchId}}　</text>{{item.text}}</view>
+        <view class="muted gap">{{item.at}}　{{item.reply}}</view>
+        <button class="primary full gap" wx:if="{{item.canReceive}}" data-id="{{item.order}}" data-loss="{{item.id}}" bindtap="lossSign">签收补送</button>
+      </view></block>
+    </view>
+    <view class="card" wx:if="{{periodsDue.length}}">
+      <view class="strong">本店定期订购 · 待交付 {{periodsDue.length}} 期</view>
+      <view class="task" wx:for="{{periodsDue}}" wx:key="index"><view>{{item.date}} · {{item.title}} · 第 {{item.no}} 期</view><view class="muted">{{item.goods}} · {{item.status}}</view></view>
+    </view>
+    <view class="card" wx:if="{{activities.length}}">
+      <view class="between" bindtap="toggleOffers"><text class="strong">在售套餐与优惠 · {{activities.length}} 项</text><text class="link">{{showOffers?'收起':'查看'}}</text></view>
+      <block wx:if="{{showOffers}}"><view class="gap" wx:for="{{activities}}" wx:key="id">{{item.name}} · {{item.text}} · 至 {{item.end}}</view></block>
+    </view>
+    <view class="card" wx:if="{{promos.length}}"><view class="strong">本店推广</view><view class="between gap" wx:for="{{promos}}" wx:key="id"><text>{{item.name}}</text><text class="link" bindtap="promoImage" data-id="{{item.id}}">展示 / 分享</text></view></view>
+    <view wx:if="{{overdue.length}}" class="heading spaced">待联系 · {{overdue.length}} 单</view>
+    <view class="card" wx:for="{{overdue}}" wx:key="id">
+      <view class="strong">{{item.name}} · {{item.pickup.result}}</view><view class="muted gap">{{item.no}} · {{item.goods}}</view>
+      <view class="warning">{{item.pickupText}}</view>
+      <button class="primary full" data-id="{{item.id}}" bindtap="lateOpen">联系 / 改约</button>
+    </view>
+    <view wx:for="{{lateDone}}" wx:key="no" class="muted gap">{{item.no}} · {{item.mode}} · {{item.status}}</view>
+    <view wx:for="{{campaigns}}" wx:key="id" class="box gap"><view class="strong">{{item.title}} · {{item.status}}</view><view>{{item.pickup}} 起提货</view><view>{{item.state}}</view><view>{{item.detail}}</view></view>
+    <view class="between"><view class="muted">{{label}} · {{store.address || '到店自提'}}</view><text wx:if="{{canEarn}}" class="link" bindtap="performance">本店经营 ›</text><text wx:if="{{canEarn}}" class="link" bindtap="earnings">佣金与对账 ›</text></view>
+    <view class="flex spaced">
+      <button class="primary grow" bindtap="scan">扫码核销</button>
+      <button class="outline" bindtap="manual">手动输码</button>
+      <button class="outline" bindtap="manifest">清点单</button>
+    </view>
+    <view class="between spaced"><view class="flex">
+      <text class="tab {{day===today?'chosen':''}}" data-day="{{today}}" bindtap="changeDay">今天</text>
+      <text class="tab {{day==='all'?'chosen':''}}" data-day="all" bindtap="changeDay">全部</text>
+    </view><picker mode="date" value="{{day==='all'?today:day}}" bindchange="changeDay"><view class="calendar">{{day==='all'?'选择日期':day}} ﹀</view></picker></view>
+    <block wx:for="{{deliveries}}" wx:key="key">
+    <view wx:if="{{day==='all'||day===item.day}}" class="card">
+      <view class="between"><view class="strong">{{item.key}} · {{item.title}}</view><text class="link">{{item.state}}</text></view>
+      <view class="muted gap">{{item.no}} · {{item.time}} {{item.state==='已排车'?'预计发车':'发车'}} {{item.eta||''}}</view>
+      <view class="gap">{{item.goods}}</view>
+      <view class="muted gap">已签收 {{item.received}}/{{item.ids.length}} 单 · 异常 {{item.held}} 单</view>
+      <view class="between gap"><text class="link" data-index="{{index}}" bindtap="findDelivery">核对 / 上报异常</text><button wx:if="{{item.pending.length}}" class="primary" data-index="{{index}}" bindtap="signDelivery">{{item.batch?'签收本批':'签收 '+item.pending.length+' 单'}}</button></view>
+    </view>
+    </block>
+    <view class="between box gap" wx:if="{{elsewhere}}" data-day="all" bindtap="changeDay">
+      <text>其他日期还有 {{elsewhere}} 单待处理</text><text class="link">查看全部 ›</text>
+    </view>
+    <view class="between spaced stages"><view wx:for="{{groups}}" wx:key="title" data-index="{{index}}" class="stage {{filter===index?'active':''}}" bindtap="changeStatus"><view class="count">{{item.n}}</view>{{item.title}}</view></view>
+    <view class="card">
+      <view class="between"><input class="search grow" placeholder="姓名、尾号、单号或商品" bindinput="search" value="{{query}}"/><text wx:if="{{packed}}" class="link" bindtap="arrive">批量到货 ({{packed}})</text></view>
+      <view class="task" wx:for="{{rows}}" wx:key="id">
+        <view class="between"><view><text class="strong">{{item.name}} </text><text class="muted">{{item.tail?'尾号 '+item.tail:''}}</text></view><text class="tag {{item.status}}">{{item.blocked?'暂缓交付':item.label}}</text></view>
+        <view wx:if="{{item.qualityNotice}}" class="warning">{{item.qualityNotice}}</view>
+        <view wx:for="{{item.trace}}" wx:for-item="batch" wx:key="*this" class="muted gap">{{batch}}</view>
+        <view class="muted gap">{{item.groupText}} {{item.pickupDay||item.date}} · {{item.no}} · {{item.online?'线上':'线下'}} {{item.promoLabel||''}} {{item.dispatch||''}} {{item.eta || item.driveHint || ''}}</view>
+        <view wx:if="{{item.dealText}}" class="box gap">{{item.dealText}}</view>
+        <view class="gap">{{item.goods}}</view>
+        <view class="strong gap" wx:for="{{item.lossGroups}}" wx:for-item="hd" wx:key="id">{{hd.text}}</view>
+        <view class="box gap" wx:for="{{item.losses}}" wx:for-item="hd" wx:key="id">
+          <view class="strong">{{hd.text}}</view>
+          <view class="muted gap">{{hd.at}}　{{hd.reply}}</view>
+          <button wx:if="{{hd.canReceive}}" bindtap="lossSign" class="primary full gap" data-id="{{item.id}}" data-loss="{{hd.id}}">签收补送</button>
+        </view>
+        <button class="outline full gap" wx:if="{{item.lossOptions.length}}" bindtap="lossReport" data-id="{{item.id}}">拍照上报配送货损</button>
+        <view class="box gap" wx:if="{{item.weight}}">{{item.weight.heading}}<view class="muted gap" wx:for="{{item.weight.details}}" wx:for-item="line" wx:key="index">{{line}}</view><view wx:if="{{item.weight.state!=='settled'}}">请等待商家结算，勿重复收款。</view></view>
+        <view class="between gap" wx:if="{{item.options.length || item.requests.length}}">
+          <text class="{{item.blocked?'red':'muted'}}">{{item.pickupText}} {{item.blocked&&!item.pickupText?'异常处理中 · 暂缓交付':item.requests.length?'异常 · '+item.requests[0].label:''}}</text>
+          <text class="link" bindtap="issue" data-id="{{item.id}}">{{item.requests.length?'异常记录与上报':'上报异常'}}</text>
+        </view>
+        <view class="muted gap" wx:if="{{item.byBatch && item.status==='packed'}}">{{item.batchText || '交接中'}} · 请按配送单签收</view>
+        <view class="end" wx:if="{{!item.blocked && !item.byBatch && item.status==='packed'}}"><button class="outline" data-id="{{item.id}}" bindtap="arrive">确认到货</button></view>
+        <view class="end" wx:if="{{!item.blocked && item.status==='ready'}}">
+          <block wx:if="{{item.online}}"><button class="outline" data-id="{{item.id}}" bindtap="manual">手动输码</button><button class="primary" data-id="{{item.id}}" bindtap="scan">扫码核销</button></block>
+          <button wx:else class="outline" data-id="{{item.id}}" bindtap="offline">核对线下提货</button>
+        </view>
+      </view>
+      <view class="tip" wx:if="{{!rows.length}}">暂无符合条件的已收款订单</view>
+    </view>
+  </block>
+</view>
+<view class="mask" wx:if="{{panel}}" bindtap="close" catchtouchmove="noop"></view>
+<view class="sheet" wx:if="{{panel}}">
+  <view class="between head"><view class="bold">{{panel==='performance'?'本店经营与合作':panel==='promo'?'本店推广':panel==='late'?'提货跟进':panel==='earnings'?'佣金与对账':panel==='input'?'手动输码':panel==='pickup'?'核对提货':panel==='arrival'?'清点到货':'自提清点单'}}</view><text class="close" bindtap="close">×</text></view>
+  <scroll-view class="inside" scroll-y>
+    <view class="pad">
+      <view class="muted">{{store.name}} · {{label}}</view>
+      <view wx:if="{{error}}" class="warning">{{error}}</view>
+      <block wx:if="{{panel==='promo'}}">
+        <view class="strong">{{promo.name}}</view>
+        <image style="display:block;width:410rpx;height:410rpx;margin:12rpx auto" mode="aspectFit" src="{{promoPNG}}"/>
+        <view class="muted">本机测试码，请在已连接的小程序选购页内扫码。对外推广请分享小程序卡片。</view>
+        <button open-type="share" class="primary full spaced" data-code="{{promo.code}}">分享给顾客</button>
+      </block>
+      <block wx:if="{{panel==='late'}}">
+        <view class="strong gap">{{late.name}} · {{late.no}}</view>
+        <view class="warning">{{late.pickupText}}</view>
+        <view wx:if="{{late.qualityNotice}}" class="warning">{{late.qualityNotice}}</view>
+        <view class="link gap" bindtap="latePhone">{{contactPhone||'查看联系号码'}}</view>
+        <picker class="box spaced" range="{{lateActions}}" value="{{lateAction}}" bindchange="field" data-key="lateAction">处理方式 · {{lateActions[lateAction]}} ﹀</picker>
+        <picker wx:if="{{lateAction==0}}" class="box gap" range="{{lateLabels}}" value="{{lateResult}}" bindchange="field" data-key="lateResult">联系结果 · {{lateLabels[lateResult]}} ﹀</picker>
+        <block wx:if="{{lateAction==1}}">
+          <view class="between spaced"><picker mode="date" data-key="lateDay" bindchange="field"><view class="calendar">{{lateDay||'选择日期'}} ﹀</view></picker>
+          <picker mode="time" data-key="lateTime" bindchange="field"><view class="calendar">{{lateTime||'最晚时间'}} ﹀</view></picker></view>
+          <view class="muted gap">{{late.pickup.unbound?'无关联批次，无法改约':late.pickup.end?'最早到期日 '+late.pickup.end:''}}</view>
+          <view wx:if="{{late.pickup.unknown}}" class="flex gap" bindtap="lateVerify"><view class="check {{verified?'active':''}}">{{verified?'✓':''}}</view>已核实缺少到期日批次的有效期</view>
+        </block>
+        <input class="field spaced" maxlength="200" placeholder="联系、核验或交接说明" data-key="lateNote" value="{{lateNote}}" bindinput="field"/>
+        <view class="muted gap" wx:for="{{late.pickup.contacts}}" wx:key="index">{{item.at}} · {{item.result}} · {{item.note}}</view>
+      </block>
+      <block wx:if="{{panel==='input'}}">
+        <input class="field spaced" placeholder="六位提货码" value="{{input}}" data-key="input" bindinput="field" type="{{demo?'text':'number'}}" maxlength="{{demo?64:6}}"/>
+        <view class="muted spaced" wx:if="{{demo}}">在模拟器里也可以粘贴顾客订单页复制的扫码内容。</view>
+      </block>
+      <block wx:if="{{panel==='pickup'}}">
+        <view wx:if="{{match.dealText}}" class="box gap">{{match.dealText}}</view>
+        <view wx:if="{{match.weight}}" class="box gap">{{match.weight.heading}}</view>
+        <view class="strong spaced">{{match.name}} {{match.tail?' · 尾号 '+match.tail:''}}</view>
+        <view class="muted">{{match.date}} · {{match.no}}</view>
+        <template is="lines" data="{{lines:match.lines}}"/>
+        <view class="flex" bindtap="toggle"><view class="check {{confirmed?'active':''}}">{{confirmed?'✓':''}}</view><text>{{match.online?'已核对提货人和商品，确认交付':'已核对线下凭据、提货人和商品'}}</text></view>
+      </block>
+      <block wx:if="{{panel==='arrival'}}">
+        <view wx:for="{{incoming}}" wx:key="id" class="task"><view class="strong">{{item.name}} · {{item.no}}</view><view class="muted">{{item.date}} 自提</view><view class="gap">{{item.goods}}</view></view>
+      </block>
+      <block wx:if="{{panel==='performance'}}">
+        <view class="flex spaced"><button wx:for="{{periods}}" wx:key="*this" class="{{report.days===item?'primary':'outline'}} grow" data-days="{{item}}" bindtap="performance">近 {{item}} 天</button></view>
+        <view class="strong spaced">{{report.from}} 至 {{report.to}}</view>
+        <view class="muted gap">上期 {{report.previous}} · 按交付日统计</view>
+        <view class="feesGrid box spaced">
+          <view wx:for="{{report.metrics}}" wx:key="label"><view class="muted">{{item.label}}</view><view class="strong">{{item.value}}</view><view class="muted">上期 {{item.prior}}</view></view>
+        </view>
+        <view class="strong spaced">当前政策 · {{report.state}}</view>
+        <view class="gap">{{report.policy}}</view><view class="muted gap">{{report.targets}}</view>
+        <view class="gap">抵扣后待收 {{report.due}}，历史订单保留原政策。</view>
+        <view wx:for="{{agreements}}" wx:key="ref" class="task">
+          <view class="strong">{{item.ref}} · {{item.state}}</view>
+          <view class="muted gap">{{item.start}} 至 {{item.end}}</view>
+          <view class="gap">{{item.policy}}</view><view class="muted gap">{{item.targets}}</view>
+          <view class="gap">{{item.terms}}</view>
+        </view>
+        <view wx:for="{{report.notices}}" wx:key="id" class="task"><view class="strong">{{item.date}} · 合作反馈</view><view class="gap">{{item.message}}</view></view>
+        <view class="flex spaced"><button class="outline grow" bindtap="performance" data-days="{{report.days}}">刷新</button><button class="primary grow" bindtap="earnings">佣金与对账</button></view>
+      </block>
+      <block wx:if="{{panel==='earnings'}}">
+        <view class="strong spaced">{{feeRule}}</view>
+        <view class="feesGrid box spaced">
+          <view wx:for="{{feeTotals}}" wx:key="name"><view class="muted">{{item.name}}</view><view class="strong">{{item.value}}</view></view>
+        </view>
+        <view class="muted spaced">{{feeDates}}</view>
+        <view class="muted gap">只计核销订单，多付部分从下次结算扣回。点单号展开明细。</view>
+        <view class="flex spaced">
+          <button class="{{feeMode==='orders'?'primary':'outline'}} grow" bindtap="feeTab" data-mode="orders">订单明细</button>
+          <button class="{{feeMode==='bills'?'primary':'outline'}} grow" bindtap="feeTab" data-mode="bills">结算记录</button>
+          <button class="outline" bindtap="earnings" data-mode="{{feeMode}}">刷新</button>
+        </view>
+        <view class="task" wx:for="{{feeList}}" wx:key="no" data-no="{{item.no}}" bindtap="toggleFee">
+          <view class="between"><text class="strong">{{item.no}}</text><text>{{item.title}}</text></view>
+          <view class="muted gap">{{item.subtitle}}</view><view class="gap">{{item.info}}</view>
+          <view class="box gap" wx:if="{{feeExpanded===item.no}}">
+            <view wx:for="{{item.lines}}" wx:for-item="line" wx:key="*this" class="muted">{{line}}</view>
+          </view>
+        </view>
+        <view wx:if="{{!feeList.length}}" class="tip">本店暂无相关记录</view>
+        <button class="outline full spaced" wx:if="{{feeMore}}" bindtap="moreFees">查看更多</button>
+      </block>
+      <block wx:if="{{panel==='manifest'}}">
+        <view wx:if="{{held}}" class="warning">暂缓交付，未计入下表 · {{held}}</view>
+        <view class="label">{{day==='all'?'全部日期':day}} · 按交付日统计</view>
+        <view class="stock muted"><text>商品规格</text><text>待分货</text><text>待到店</text><text>待提货</text></view>
+        <view class="stock" wx:for="{{manifest}}" wx:key="title"><text>{{item.title}}</text><text>{{item.paid}}</text><text>{{item.packed}}</text><text>{{item.ready}}</text></view>
+        <view class="box spaced">已提货 {{done}} 单 · 对应门店费用 {{fee}}</view>
+      </block>
+    </view>
+  </scroll-view>
+  <view class="foot">
+    <button wx:if="{{panel==='late'}}" class="primary full" bindtap="lateSave">保存处理记录</button>
+    <button wx:elif="{{panel==='input'}}" class="primary full" bindtap="submitInput">查找并核对</button>
+    <button wx:elif="{{panel==='pickup'}}" class="primary full" bindtap="redeem" disabled="{{!confirmed}}">确认交付并核销</button>
+    <button wx:elif="{{panel==='arrival'}}" class="primary full" bindtap="receive">确认 {{incoming.length}} 单已到货</button>
+    <button wx:else class="outline full" bindtap="close">关闭</button>
+  </view>
+</view>

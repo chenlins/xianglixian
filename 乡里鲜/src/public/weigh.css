@@ -1,0 +1,47 @@
+.wgPage{overflow:hidden}
+.wgTotals,.wgWho{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.wgTotals{display:grid;grid-template-columns:repeat(4,1fr);padding:22px;gap:16px;border-bottom:1px solid #e3ebe8}
+.wgTotals>div:not(:first-child){border-left:1px solid #e3ebe8;padding-left:20px}
+.wgTotals small,.wgLine small,.wgNote small,.wgConfig small{display:block;color:#617587;line-height:1.7}
+.wgTotals strong,.wgNote strong{display:block;font-size:23px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:6px}
+.wgPage .bar{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:16px}
+.wgPage .tabs{flex-wrap:wrap;max-width:100%}
+.wgPage .bar select{width:auto;margin-left:auto;max-width:190px}
+.wgPage input[type=search]{width:215px;min-width:130px}
+.wgTable td{line-height:1.85}
+.wgTable .primary,.wgStart .primary{font-size:13px;padding:7px 14px;min-height:34px}
+.wgTable small{font-size:12px;color:#637887}
+.wgTable b{font-variant-numeric:tabular-nums}
+.wgConfig,.wgNote,.wgStart{border-radius:9px;background:#edf7f2;margin:14px 0;padding:16px;color:#085946;line-height:1.65}
+.wgConfig{margin:0}
+.wgConfig .formgrid{margin:10px 0}
+.wgConfig output,.wgLine output{font-weight:600;color:#067455}
+.wgLine{display:grid;gap:6px;padding:18px 0 10px;border-bottom:1px solid #e4ebe9}
+.wgLine input{font-size:18px;font-variant-numeric:tabular-nums}
+.wgStart{margin:16px 20px}
+.wgStart p{margin:7px 0 12px;color:#546b71;max-width:680px}
+.wgEmpty{text-align:center;color:#6a7782;padding:42px 16px}
+.wgNote p{margin:6px 0}
+@media(max-width:760px){
+.wgTotals{grid-template-columns:repeat(2,1fr);padding:15px}
+.wgTotals>div:nth-child(3){border:0;padding:0}
+.wgTotals strong{font-size:19px}
+.wgPage .bar select{margin:0}
+.wgPage input[type=search]{flex:1;width:100%}
+.wgPage .bar{gap:8px;padding:12px}
+.wgPage .tabs button{padding:6px 9px}
+.wgStart{margin:12px}
+}
+@media(max-width:760px){
+.wgPage .scroll,.wgPage .wgTable,.wgPage .wgTable tbody{display:block;width:100%;min-width:0}
+.wgPage .wgTable thead{display:none}
+.wgPage .wgTable tr{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:5px 14px;padding:14px;border-top:1px solid #e4ebe9}
+.wgPage .wgTable td{display:block;border:0;padding:0;text-align:left;white-space:normal}
+.wgPage .wgTable td:nth-child(3){grid-column:1/-1;font-weight:600}
+.wgPage .wgTable td:nth-child(even),.wgPage .wgTable td:last-child{text-align:right}
+.wgPage .wgTable td:nth-child(4){text-align:left}
+.wgPage .wgTable td:nth-child(5){text-align:right}
+.wgPage .wgTable td:nth-child(4) div:before{content:"预估 ";color:#617587}
+.wgPage .wgTable td:nth-child(5) div:before{content:"实称 ";color:#617587}
+.wgPage .wgTable tr td button{margin:0}
+}

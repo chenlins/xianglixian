@@ -1,0 +1,27 @@
+// 独立的备机探测进程。只接受本机监督进程的 IPC 指令，无公网控制端口。
+import {replicate,audit,verify} from './ha-copy.mjs'
+import {explanation} from './recovery.mjs'
+const roles=['admin','customer','store','wechat']
+async function check(port,secret){
+  return Promise.all(roles.map(async(role,i)=>{
+    const t=Date.now()
+    try{
+      const r=await fetch('http://127.0.0.1:'+(port+i)+'/health',{signal:AbortSignal.timeout(1100),redirect:'error',headers:{'x-xlx-lab':secret}})
+      const body=await r.json()
+      return {role,ms:Date.now()-t,ok:r.ok&&body.ok===true&&body.role===role&&body.app==='xianglixian'}
+    }catch{return {role,ms:Date.now()-t,ok:false}}
+  }))
+}
+if(!process.send)throw Error('请从管理后台启动双机演练')
+process.on('disconnect',()=>process.exit(0))
+process.on('message',async m=>{
+  try{
+    let result
+    if(m.op==='probe')result=await check(m.port,m.secret)
+    else if(m.op==='copy')result=await replicate(m.source,m.target,m.expected)
+    else if(m.op==='verify')result=verify(m.file,m.expected)
+    else if(m.op==='audit')result=audit(m.file)
+    else throw Error('未知指令')
+    if(process.connected)process.send({id:m.id,result})
+  }catch(e){if(process.connected)process.send({id:m.id,error:explanation(e)})}
+})

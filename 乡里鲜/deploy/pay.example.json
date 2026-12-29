@@ -1,0 +1,10 @@
+{
+  "appid": "填写小程序AppID",
+  "mchid": "填写直连商户号",
+  "serial": "商户API证书序列号",
+  "origin": "https://pay.example.com",
+  "keyId": "PUB_KEY_ID_替换为微信支付公钥ID",
+  "apiKeyFile": "/run/wechat/apiv3.txt",
+  "publicKeyFile": "/run/wechat/wechatpay.pem",
+  "privateKeyFile": "/run/wechat/apiclient_key.pem"
+}

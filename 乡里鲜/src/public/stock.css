@@ -1,0 +1,35 @@
+.itemName{display:flex;gap:11px;align-items:center}
+.itemName b{display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+.itemIcon{display:grid;place-items:center;width:35px;height:35px;flex:none;border-radius:10px;background:#e7f5ef;color:#118061}
+.stockTable tbody tr:nth-child(3n+2) .itemIcon{background:#eff2fc;color:#677eb8}
+.stockTable tbody tr:nth-child(3n+3) .itemIcon{background:#fff4de;color:#bd7b24}
+.itemName small,.block{display:block;margin-top:4px;font-size:12px}
+.greenText{color:#067958}
+.stockBar select{max-width:min(230px,100%)}
+.stockBar .search{flex:1 1 215px;max-width:385px}
+.stockTable td{height:69px}
+.stockTable td,.stockTable th{padding-inline:12px}
+.stockTable td:first-child,.stockTable th:first-child{padding-left:23px}
+.stockTable td:last-child,.stockTable th:last-child{padding-right:23px}
+.stockTable .link+.link{margin-left:11px}
+.stockTable td:last-child,.stockTable th:last-child{position:sticky;right:0;background:#fff}
+.stockTable th:last-child{background:#f7f9fa}
+.stockTable tr:hover td:last-child{background:#f9fcfb}
+.wrapCell{white-space:normal;min-width:140px;max-width:250px;overflow-wrap:anywhere}
+.stockNote,.quoteSection{padding:15px;background:#f5f8f7;border:1px solid var(--div);border-radius:10px;margin-bottom:16px}
+.quoteSection{padding:15px;margin:0}.quoteSection .field{overflow-wrap:anywhere}
+.stockNote dl{margin:0;padding-bottom:0}
+.lotHint{display:flex;align-items:flex-end;padding-bottom:2px}
+.item input[readonly]{background:#edf2f1}
+.legend span{max-width:145px;overflow-wrap:anywhere}
+.summary b,.kpi small,.personStats b{overflow-wrap:anywhere}
+@media(max-height:850px) and (min-width:851px){
+  .nav{height:39px}nav small{padding-top:14px;padding-bottom:7px}
+  .brand{padding-block:16px}.scenery{min-height:20px}
+}
+@media(max-width:1170px){.stockTable td:last-child,.stockTable th:last-child{box-shadow:-7px 0 8px -8px #2e51484d}}
+@media(max-width:680px){
+.stockTable td:last-child,.stockTable th:last-child{position:static;box-shadow:none}
+.stockBar select{max-width:100%;flex:auto}.crmHead .tabs{flex-wrap:wrap}.stockBar .search{max-width:none;flex-basis:100%}
+.itemName{min-width:103px}.stockTable td:first-child,.stockTable th:first-child{padding-left:12px}
+}

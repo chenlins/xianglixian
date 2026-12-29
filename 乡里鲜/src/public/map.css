@@ -1,0 +1,14 @@
+.mapGraph{margin:16px 20px;border:1px solid #dfebe5;border-radius:12px;overflow:hidden;background:linear-gradient(90deg,#dfeae450 1px,transparent 1px),linear-gradient(0deg,#dfeae450 1px,transparent 1px),#f6faf7;background-size:32px 32px}
+.mapGraph svg{width:100%;max-height:278px;display:block}
+.mapGraph small,.mapItin small{font-size:12px;color:var(--sub);line-height:1.6}
+.mapGraph>small{display:block;padding:8px 12px;background:#edf4ef}
+.mapLeg{display:flex;align-items:center;gap:12px;border-top:1px solid #dceae3;padding:12px 0;flex-wrap:wrap}
+.mapLeg span:first-child{margin-right:auto}.mapLeg b{font-weight:600}
+.mapDesk a,.mapItin a{color:#06765d;text-decoration:none;font-weight:550}
+.mapDesk .nwFilter{align-items:flex-end}.mapDesk .nwFilter label{min-width:120px}
+.mapDesk .nwFilter input{width:120px}
+.mapItin,.mapEmpty{background:#f6faf7;border:1px solid #e1ede4;padding:16px;font-size:13px;line-height:1.65;border-radius:12px;margin:14px 0}
+.mapEmpty{margin:16px 22px;color:var(--sub)}.mapItin .mapGraph{margin:12px 0}
+.mapControls{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 0}.mapControls select{max-width:200px}
+.mapControls input[type=checkbox]{width:16px;height:16px;accent-color:var(--green)}
+@media(max-width:640px){.mapGraph{margin:10px;overflow:auto}.mapGraph svg{min-width:470px}.mapItin{padding:10px}.mapDesk .nwTop{gap:8px}.mapDesk .nwTop b{width:100%}}

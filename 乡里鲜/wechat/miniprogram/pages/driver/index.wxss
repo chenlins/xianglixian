@@ -1,0 +1,7 @@
+.taskbar{white-space:nowrap;margin:14rpx 0 24rpx}
+.chip{display:inline-block;margin-right:14rpx;background:white;padding:16rpx 24rpx;border-radius:30rpx;font-size:25rpx}
+.chosen,.drive{background:#10533f;color:white}
+.step{color:#09725b;font-size:27rpx;margin:16rpx 0}
+.line{border-top:1rpx solid #e1ece5;padding:16rpx 0}
+.drive{line-height:1.6}
+.field{font-size:26rpx}

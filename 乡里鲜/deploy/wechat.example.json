@@ -1,0 +1,5 @@
+{
+  "appid": "填写小程序AppID",
+  "secret": "仅在服务器上填写AppSecret",
+  "live": false
+}

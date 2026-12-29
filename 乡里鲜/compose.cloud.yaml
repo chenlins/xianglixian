@@ -1,0 +1,43 @@
+name: xlx-pay-live
+services:
+  app:
+    build: .
+    init: true
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:15186:8181"
+      - "80:80"
+      - "443:443"
+    volumes:
+      - shopdata:/app/data
+      - backups:/app/backups
+      - mirror:/app/offsite-test
+      - ${XLX_SECRETS_DIR:?需要服务端密钥目录}:/run/wechat:ro
+    environment:
+      XLX_BACKUP_CONFIG_DIR: /run/wechat
+      XLX_PAY_DEMO: "off"
+      XLX_WX_SETTINGS: /run/wechat/wechat.json
+      XLX_PAY_LIVE: "enabled"
+      XLX_PAY_FILE: /run/wechat/pay.json
+      XLX_CLOUD: "live"
+      XLX_SITE: ${XLX_SITE:?需要支付域名}
+  proxy:
+    image: caddy:2-alpine
+    network_mode: "service:app"
+    restart: unless-stopped
+    environment:
+      XLX_SITE: ${XLX_SITE:?需要支付域名}
+    volumes:
+      - ./deploy/Caddyfile.cloud:/etc/caddy/Caddyfile:ro
+      - ./deploy/routes.caddy:/etc/caddy/routes.caddy:ro
+      - tls:/data
+      - caddyconfig:/config
+volumes:
+  shopdata: {}
+  backups: {}
+  mirror: {}
+  tls: {}
+  caddyconfig: {}

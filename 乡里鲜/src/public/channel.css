@@ -1,0 +1,32 @@
+.chPage{font-variant-numeric:tabular-nums;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.chPage .chHelp{padding-top:0}
+.chPage .chTop{gap:16px;flex-wrap:wrap}
+.chTop select{height:34px;max-width:160px}
+.chTable td,.chTable th{padding-inline:12px}
+.chTable td{height:67px}
+.chTable td:first-child{padding-left:20px;max-width:220px}
+.chTable small{display:block;color:var(--sub);font-size:12px;margin-top:4px;overflow:hidden;text-overflow:ellipsis}
+.chTable .chTitle{font-weight:650;font-size:14px;max-width:200px;display:block;overflow:hidden;text-overflow:ellipsis}
+.chTable button.link{padding:0;height:auto}
+.chTable td:last-child button+button{margin-left:10px}
+.chTable .chUnknown td{border-top:1px solid var(--div);background:#fafbfc}
+.chGreen{color:var(--green)}
+.chTrack{height:4px;background:#eff3f2;margin-top:8px;min-width:62px;border-radius:3px}
+.chTrack i{display:block;height:100%;border-radius:3px;background:#0d9875}
+.chTrack .neg{background:#cf6040}
+.chBottom,.chHelp{padding:16px 21px;font-size:13px;line-height:1.8;color:#586e76}
+.chBottom b{color:var(--ink)}
+.chStart{padding:21px;margin:0 20px 20px;background:#eff8f3;border-radius:10px}
+.chStart b{font-size:17px}
+.chStart p{margin:6px 0 15px;color:#446961}
+.chStart button{color:#11694e;font-size:13px}
+.chHelp summary{cursor:pointer;color:var(--green);font-weight:600}
+.chBreak{display:grid;grid-template-columns:repeat(3,1fr);background:#f3f8f6;gap:20px 12px;padding:18px;border-radius:12px}
+.chBreak b{display:block;margin-top:6px;font-size:16px}
+.chBreak span{color:#58766c;font-size:12px}
+.chCode{display:flex;flex-direction:column;gap:14px;align-items:center}
+.chCode a{color:var(--green);font-weight:600}
+.chCode img{width:min(275px,100%);image-rendering:pixelated;border:1px solid #e6edeb;border-radius:12px}
+.chCode .field{width:100%}
+.chCode p,.chCode small{margin:0;color:#687f80}
+@media(max-width:850px){.chTop .actions,#chActions,.chStart .actions{flex-wrap:wrap}.chBreak{grid-template-columns:repeat(2,minmax(0,1fr))}.chTable td:first-child,.chTable th:first-child{position:sticky;left:0;z-index:1;background:#fafdfc;max-width:138px}.chTable .chTitle{max-width:116px}}

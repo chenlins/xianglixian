@@ -1,0 +1,19 @@
+<template name="signin">
+  <view class="intro">
+    <image class="intro-art" src="/assets/farm.png" mode="aspectFill"/>
+    <view class="intro-body">
+      <view class="flex"><image src="/assets/logo.png" class="logo"/><text class="name">乡里鲜</text><text class="edition">{{label}}</text></view>
+      <view class="heading">{{shop ? '门店收货与核销' : '乡间好物，家门口自提'}}</view>
+      <view class="muted">{{shop ? '清点到货后，扫描顾客的提货二维码。' : '选择自提门店和日期，预订鸡鸭与鲜蛋。'}}</view>
+      <button class="primary full spaced" bindtap="login">{{loginText}}</button>
+      <button class="outline full gap" wx:if="{{testable}}" bindtap="alternate">{{loginText==='微信登录'?'切换到本机演示':'微信测试号登录'}}</button>
+      <view class="tip">{{loginText === '微信登录' ? '登录用于关联本人订单。店员还需验证门店。' : '使用独立演示账本，不会发起微信支付。'}}</view>
+    </view>
+  </view>
+</template>
+<template name="photo">
+  <view class="photo {{size}}"><image wx:if="{{pic !== 'other'}}" class="atlas {{pic}}" src="/assets/farm.jpg" mode="scaleToFill"/><image wx:else class="leaf" src="/assets/leaf-on.png"/></view>
+</template>
+<template name="lines">
+  <view class="lines"><view class="between item" wx:for="{{lines}}" wx:key="index"><text>{{item.name}}</text><text class="muted">{{item.description}}</text></view></view>
+</template>

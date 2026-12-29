@@ -1,0 +1,97 @@
+<view class="page">
+  <view class="between"><view class="heading">我的配送</view><text class="muted">{{company}} · {{edition}}</text></view>
+  <navigator class="between box" style="margin-bottom:24rpx" url="/pages/wages/index"><text class="strong">我的结算</text><text>计费明细与到账确认 ›</text></navigator>
+  <view class="card">
+    <view class="flex"><input class="grow field" placeholder="输入派车或车次口令" value="{{code}}" maxlength="18" bindinput="code"/><button class="primary" bindtap="claim" disabled="{{!code}}">领取</button></view>
+    <view class="tip gap" wx:if="{{assigned}}">自动派车已绑定 · {{assigned}}</view>
+    <view class="tip gap" wx:else>用 S 开头的派车口令绑定，自动接收自己的新任务。</view>
+    <view wx:if="{{!tasks.length}}" class="tip gap">联系调度获取口令。领取后可在这里查看装车清单，发车后自主开启定位。</view>
+  </view>
+  <view class="warning" wx:if="{{error}}" bindtap="refresh">{{error}} · 点击重试</view>
+  <view class="warning" wx:if="{{change}}" bindtap="dismiss">{{change}} 点击关闭</view>
+  <view class="card" wx:if="{{task.reportItems.length}}">
+    <view class="strong">{{task.no}} · 运输异常</view>
+    <button class="outline full gap" bindtap="lossReport">拍照上报货损</button>
+  </view>
+  <view class="card" wx:for="{{losses}}" wx:key="id">
+    <view class="muted" wx:if="{{item.batchId}}">联合单 HD{{item.batchId}} · {{item.summary || '本人负责明细'}}</view>
+    <view class="strong">{{item.text}}</view>
+    <view class="muted gap">{{item.shop}}　{{item.address}}</view>
+    <view class="line" wx:if="{{item.fee}}">补送运费 ¥{{item.feeText}}</view>
+    <button wx:if="{{item.send}}" class="primary full gap" bindtap="lossDeliver" data-id="{{item.id}}">补送交货</button>
+    <view wx:if="{{item.due || item.paid}}" class="box gap">
+      <view>待赔 ¥{{item.dueText}}　已处理 ¥{{item.paidText}}</view>
+      <view class="muted gap">{{item.finding}}</view>
+      <view wx:if="{{item.answer}}">{{item.answer==='confirm'?'已确认抵扣':'已提交异议'}}</view>
+      <view class="flex spaced" wx:if="{{item.canReply}}">
+        <button class="outline grow" data-id="{{item.id}}" data-answer="dispute" bindtap="lossReply">有异议</button>
+        <button class="primary grow" data-id="{{item.id}}" data-answer="confirm" bindtap="lossReply">同意抵扣</button>
+      </view>
+    </view>
+  </view>
+  <view class="card" wx:for="{{inbox}}" wx:key="id" wx:for-item="m">
+    <view class="between"><text class="strong">{{m.label}}</text><text class="link" bindtap="meet" data-id="{{m.id}}">导航</text></view>
+    <view class="muted gap">调度 #{{m.id}} · {{m.site}}　{{m.note}}</view>
+    <view class="line" wx:for="{{m.goods}}" wx:key="*this">{{item}}</view>
+    <view class="gap">接收后路线 · {{m.route}}</view>
+    <block wx:if="{{m.role==='send'}}">
+      <view class="tip gap" wx:if="{{m.ready}}">等待接收方清点确认</view>
+      <button class="outline full gap" data-id="{{m.id}}" data-op="{{m.ready?'retract':'release'}}" bindtap="relay">{{m.ready?'撤回交出确认':'已清点，确认交出'}}</button>
+    </block>
+    <view class="tip gap" wx:elif="{{m.from && !m.ready}}">等待交出司机确认</view>
+    <button wx:else class="primary full gap" data-id="{{m.id}}" data-op="receive" bindtap="relay">{{m.from?'已清点，确认接收':'已到仓，确认装车'}}</button>
+  </view>
+  <scroll-view scroll-x class="taskbar" wx:if="{{tasks.length}}">
+    <view wx:for="{{tasks}}" wx:key="id" data-id="{{item.id}}" bindtap="select" class="chip {{item.id===task.id?'chosen':''}}">{{item.no}} · {{item.finished?'已结束':item.state}}</view>
+  </scroll-view>
+  <block wx:if="{{task}}">
+    <view class="card drive">
+      <view class="between"><text class="bold">{{task.vehicle}} · {{task.driver}}</text><text>{{task.state}}</text></view>
+      <view class="gap">{{task.sent?'发车':'计划'}} {{task.sent||task.start}}</view>
+      <view class="gap">{{task.route}}</view>
+      <view class="gap">计划 {{task.km||'—'}} km　轨迹 {{task.kmText}} km</view>
+      <view wx:if="{{task.gaps}}">有 {{task.gaps}} 段定位中断，未计里程</view>
+    </view>
+    <view class="card" wx:if="{{task.dispatch}}">
+      <view class="between"><text class="strong">{{task.dispatch.label}}</text><text class="muted">{{task.dispatch.at}}</text></view>
+      <view class="muted gap">班次 {{task.dispatch.from}} – {{task.dispatch.to}}　预计结束 {{task.end}}</view>
+      <view class="gap">{{task.sent?'剩余货物':'计划装车'}} · {{task.dispatch.weightText}}</view>
+      <view>容积 {{task.dispatch.volumeText}}</view>
+      <progress percent="{{task.dispatch.loaded}}" stroke-width="6" activeColor="#087b60" class="gap"/>
+      <button wx:if="{{!task.sent && !task.dispatch.accepted}}" class="outline gap full" bindtap="accept">已查看，确认接收任务</button>
+      <view wx:elif="{{task.dispatch.accepted}}" class="tip gap">✓ 已确认接收</view>
+    </view>
+    <view class="card" wx:if="{{task.canTrack}}">
+      <view class="between"><text class="strong">{{tracking||'配送定位'}}</text><text class="muted">{{gps}}</text></view>
+      <view class="warning gap" wx:if="{{queue}}" bindtap="flush">{{queue}} 个点待补传 · 请勿退出本页，点此重试</view>
+      <view class="flex gap" wx:if="{{!tracking}}">
+        <button class="primary grow" bindtap="start" data-mode="fg">前台定位</button>
+        <button class="outline grow" bindtap="start" data-mode="bg">后台定位</button>
+      </view>
+      <button wx:else class="outline full gap" bindtap="pause">停止定位</button>
+      <button class="outline full gap" bindtap="fault">上报车辆故障</button>
+      <view class="tip gap">仅停车后操作。前台定位在导航时可能中断，后台定位需另行授权。离开本页停止采集。</view>
+    </view>
+    <view class="bold spaced">装车与交接 · {{task.stops.length}} 站</view>
+    <view class="card gap" wx:if="{{!task.sent || task.back}}">
+      <view class="between" wx:for="{{task.depots}}" wx:key="id"><text>{{task.sent?'返仓':'装车'}} · {{item.name}}</text><text class="link" data-id="{{item.id}}" bindtap="navigate">{{item.location?'导航':'复制地址'}}</text></view>
+    </view>
+    <view class="card" wx:for="{{task.stops}}" wx:key="id" wx:for-item="s">
+      <view class="between"><text class="strong">{{s.index}}　{{s.name}}</text><button class="outline" data-id="{{s.id}}" bindtap="navigate">{{s.location?'导航':'复制地址'}}</button></view>
+      <view class="muted">{{s.address}}</view>
+      <view class="step">{{s.handed?'已交接给其他司机':s.received?'门店已签收':s.eta||'等待发车'}}</view>
+      <view class="line" wx:for="{{s.goods}}" wx:key="*this">{{item}}</view>
+      <view class="gap" wx:if="{{s.proof}}">✓ 交货凭证已上传</view>
+      <button wx:elif="{{s.checked}}" class="primary full gap" bindtap="proof" data-id="{{s.id}}">拍照或上传交货凭证</button>
+      <button wx:elif="{{task.canTrack && !s.received}}" class="primary full gap" bindtap="check" data-id="{{s.id}}">到店打卡</button>
+      <view class="warning gap" wx:for="{{s.issues}}" wx:key="id">{{item.note}} · {{item.resolution||'等待调度处理'}}</view>
+      <view wx:if="{{task.canTrack}}" class="flex gap">
+        <input class="field grow" placeholder="填写延误、破损等情况" value="{{notes['s'+s.id]||''}}" maxlength="180" bindinput="note" data-id="{{s.id}}"/>
+        <text class="link" bindtap="issue" data-id="{{s.id}}">上报</text>
+      </view>
+    </view>
+    <button wx:if="{{!task.sent}}" class="primary full" bindtap="depart">核对装车并发车</button>
+    <button wx:elif="{{task.canTrack}}" class="primary full" disabled="{{!task.complete}}" bindtap="finish">结束本趟配送</button>
+    <view class="tip gap">司机交货后由门店验收，顾客收到提货通知后再到店。</view>
+  </block>
+</view>

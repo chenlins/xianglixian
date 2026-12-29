@@ -1,0 +1,33 @@
+<view class="page">
+  <view wx:if="{{error}}" class="warning">{{error}}</view>
+  <view wx:elif="{{finished}}" class="card">货损已提交，请返回查看处理进度。</view>
+  <block wx:else>
+    <view class="between"><text class="heading">配送异常</text><text class="tag">已选 {{rows.length}} 项</text></view>
+    <view class="muted gap">同一商品可分开报补送和退款，各项数量请勿重复填写。</view>
+    <picker wx:if="{{orders.length>1}}" range="{{orders}}" value="{{index}}" bindchange="chooseOrder">
+      <view class="field between spaced">{{orders[index]}}<text>切换订单 ﹀</text></view>
+    </picker>
+    <view class="card" wx:for="{{rows}}" wx:key="uid" wx:for-index="i" wx:for-item="r">
+      <view class="between"><text class="strong">异常商品 {{i+1}}</text><text class="link" wx:if="{{rows.length>1}}" bindtap="remove" data-index="{{i}}">移除此项</text></view>
+      <picker range="{{labels}}" value="{{r.index}}" bindchange="update" data-index="{{i}}" data-key="index"><view class="box gap">{{r.label}} ﹀</view></picker>
+      <view class="lossPair">
+        <view><view class="label">异常类型</view><picker range="{{names}}" value="{{r.reason}}" bindchange="update" data-index="{{i}}" data-key="reason"><view class="field">{{names[r.reason]}} ﹀</view></picker></view>
+        <view><view class="label">期望处理</view><picker range="{{choices}}" value="{{r.wish}}" bindchange="update" data-index="{{i}}" data-key="wish"><view class="field">{{choices[r.wish]}} ﹀</view></picker></view>
+      </view>
+      <view class="lossPair">
+        <view><view class="label">异常数量</view><input class="field" type="digit" value="{{r.quantity}}" data-index="{{i}}" data-key="quantity" bindinput="update"/></view>
+        <view><view class="label">计量单位</view><picker range="{{r.units}}" value="{{r.unit}}" bindchange="update" data-index="{{i}}" data-key="unit"><view class="field">{{r.units[r.unit]}} ﹀</view></picker></view>
+      </view>
+      <view class="between gap"><text class="muted">{{r.summary}}</text><text wx:if="{{r.left>0 && rows.length<20}}" class="link" data-index="{{i}}" bindtap="split">＋ 同一商品分开报</text></view>
+      <view class="label">情况说明</view>
+      <textarea class="lossNote" value="{{r.note}}" maxlength="160" placeholder="例如开箱时破损 2 枚" bindinput="update" data-index="{{i}}" data-key="note"/>
+      <view class="between gap">
+        <image wx:if="{{r.image}}" mode="aspectFill" class="lossThumb" src="{{r.image}}"/>
+        <text class="link" bindtap="attach" data-index="{{i}}">{{r.image?'更换照片':'＋ 拍照或从相册选择（选填）'}}</text>
+        <text class="link" wx:if="{{r.image}}" bindtap="clear" data-index="{{i}}">删除</text>
+      </view>
+    </view>
+    <button class="outline full spaced" wx:if="{{canAdd}}" bindtap="append">＋ 继续添加同单商品</button>
+    <button class="primary full spaced" loading="{{busy}}" disabled="{{busy}}" bindtap="submit">提交 {{rows.length}} 项异常</button>
+  </block>
+</view>
