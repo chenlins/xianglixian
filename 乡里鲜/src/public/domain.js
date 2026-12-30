@@ -12,6 +12,7 @@ import {fundChange,readFunds} from './funds.js'
 import {guardPickup,pickupAction,readPickup,remind} from './pickup.js'
 import {recordQuality,readQuality,requireClear,events} from './quality.js'
 import {restoreTrips,tripChange,guardTrip,quickTrip} from './delivery.js'
+import {holdsStock} from './bins.js'
 import {readCampaigns,groupChange,guardGroup,auditReservations} from './campaigns.js'
 import {syncEarnings,restoreEarnings,settleStore,readStoreBills} from './storefees.js'
 import {termOf,allocateDirect,purchaseChange,readPurchases,purchaseStats,receiptMap} from './purchases.js'
@@ -378,7 +379,7 @@ function changeBusiness(db,a){
   guardTrip(db,a)
   guardGroup(db,a)
   // 预占不进入实物流水。每种消耗路径都在同一暂存账本复核余量，失败时不提交。
-  if(a.op==='trip'||a.op==='campaign'||db.campaigns?.length&&db.orders.some(o=>o.campaign&&o.status==='unpaid')){
+  if(a.op==='trip'||a.op==='campaign'||db.orders.some(holdsStock)){
     const work=structuredClone(db)
     if(a.op==='trip'){
       if(a.action==='depart'&&work.schedule&&lookup(work.trips,a.id))enforceSchedule(work,lookup(work.trips,a.id),true)

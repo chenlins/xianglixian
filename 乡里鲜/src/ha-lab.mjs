@@ -43,7 +43,7 @@ export class LabProxy {
     const fail=code=>{
       if(res.headersSent)return res.destroy()
       res.writeHead(code,{'content-type':'application/json; charset=utf-8','cache-control':'no-store','retry-after':'2'})
-      res.end(JSON.stringify({error:code===503?(this.confirm?'双机尚未确认，已暂停业务请求。请恢复后核对原订单和流水，勿重复提交':'双机演练正在切换，请稍后刷新并核对订单状态'):'仅允许本机演练访问'}))
+      res.end(JSON.stringify({error:code===503?(this.unavailable|| (this.confirm?'双机尚未确认，已暂停业务请求。请恢复后核对原订单和流水，勿重复提交':'双机演练正在切换，请稍后刷新并核对订单状态')):'仅允许本机演练访问'}))
     }
     if(req.headers.host!==host||!req.url.startsWith('/')||req.url.startsWith('//')||req.url.startsWith('/quit')||
       (req.headers.origin&&req.headers.origin!=='http://'+host))return fail(403)
@@ -111,8 +111,8 @@ export async function halt(u){
     insist(u.dead,'无法确认旧业务进程已经退出，禁止切换')
   }finally{timeout.abort()}
 }
-export function standby(){
-  const u=launch('./ha-agent.mjs')
+export function standby(member){
+  const u=launch('./ha-agent.mjs',member?{XLX_VOTER_DIR:member.folder,XLX_VOTER_ID:member.id,XLX_VOTER_GROUP:member.group}:{XLX_VOTER_DIR:''})
   const pending=new Map()
   u.child.on('message',m=>pending.get(m.id)?.(m))
   u.exit.then(()=>{for(const cb of pending.values())cb({error:'备机探测进程退出'})})
@@ -124,15 +124,15 @@ export function standby(){
       if(m.error)reject(Error(m.error))
       else resolve(m.result)
     }
-    const timer=setTimeout(()=>done({error:'备机操作超时'}),op==='probe'?2800:12000)
+    const timer=setTimeout(()=>done({error:'备机操作超时'}),op==='probe'?2800:op==='member'?3200:12000)
     pending.set(id,done)
     u.child.send({id,op,...args},e=>{if(e)done({error:'备机通信异常'})})
   })
   return u
 }
-export async function primary(name,folder,gateway,agent,locked=false,strict=false){
-  const port=gateway+(name==='A'?10:20),secret=randomUUID()
-  const u=launch('./server.mjs',{XLX_PORT:String(port),XLX_DATA:folder,XLX_LAB_SECRET:secret,XLX_LAB_GATE:String(gateway),XLX_LAB_STRICT:strict?'1':'0',XLX_LAB_LEDGER_LOCK:locked?'1':'0',
+export async function primary(name,folder,gateway,agent,locked=false,strict=false,trio=false){
+  const port=gateway+(name==='A'?10:name==='B'?20:30),secret=randomUUID()
+  const u=launch('./server.mjs',{XLX_PORT:String(port),XLX_DATA:folder,XLX_LAB_SECRET:secret,XLX_LAB_GATE:String(gateway),XLX_LAB_TRIO:trio?'1':'0',XLX_LAB_STRICT:strict?'1':'0',XLX_LAB_LEDGER_LOCK:locked?'1':'0',
     XLX_CLOUD:'',XLX_SUPERVISED:'',XLX_PAY_LIVE:'off',XLX_PAY_DEMO:'on',XLX_PAY_FILE:'',XLX_AMAP_KEY:'',
     XLX_MONITOR_LIVE:'off',XLX_NOTICE_TRIAL:'off',XLX_WX_SETTINGS:'',XLX_WX_APPID:'',XLX_WX_SECRET:''})
   Object.assign(u,{name,port,secret,offline:false})

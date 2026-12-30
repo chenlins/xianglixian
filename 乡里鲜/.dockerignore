@@ -3,6 +3,9 @@
 !package.json
 !src/
 !src/**
+!deploy/
+!deploy/mesh/
+!deploy/mesh/Caddyfile
 **/*.pem
 **/*.key
 **/.env

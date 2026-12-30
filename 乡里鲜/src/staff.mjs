@@ -61,7 +61,8 @@ export function actionName(a){
   return main+(typeof suffix==='string'?' '+suffix:'')
 }
 const date=()=>new Date().toISOString()
-export function staff(sql,read,books=()=>['demo','live']){
+import {sharedSessions,expire} from './mesh-session.mjs'
+export function staff(sql,read,books=()=>['demo','live'],persist=false){
   sql.exec(`CREATE TABLE IF NOT EXISTS staff_points(book TEXT,store INTEGER,PRIMARY KEY(book,store));
     CREATE TABLE IF NOT EXISTS staff_roles(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE NOT NULL,rights TEXT NOT NULL,ver INTEGER NOT NULL DEFAULT 1);
     CREATE TABLE IF NOT EXISTS staff_users(id INTEGER PRIMARY KEY AUTOINCREMENT,login TEXT UNIQUE NOT NULL,name TEXT NOT NULL,credential TEXT NOT NULL,role INTEGER,book TEXT NOT NULL,stores TEXT NOT NULL,enabled INTEGER NOT NULL,renew INTEGER NOT NULL,last_login TEXT,ver INTEGER NOT NULL DEFAULT 1);
@@ -73,7 +74,7 @@ export function staff(sql,read,books=()=>['demo','live']){
   const run=(q,...args)=>sql.prepare(q).run(...args)
   const one=(q,...args)=>sql.prepare(q).get(...args)
   const all=(q,...args)=>sql.prepare(q).all(...args)
-  const sessions=new Map(),attempts=new Map()
+  const sessions=sharedSessions(persist&&sql,'staff'),attempts=sharedSessions(persist&&sql,'attempts')
   function tx(fn){
     sql.exec('BEGIN IMMEDIATE')
     try{const result=fn();sql.exec('COMMIT');return result}catch(e){if(sql.isTransaction)sql.exec('ROLLBACK');throw e}
@@ -97,7 +98,7 @@ export function staff(sql,read,books=()=>['demo','live']){
   const publicUser=x=>({id:x.id,login:x.login,name:x.name,role:x.role,book:x.book,stores:JSON.parse(x.stores),enabled:!!x.enabled,renew:!!x.renew,last:x.last_login,ver:x.ver})
   const publicRole=r=>({id:r.id,name:r.name,rights:JSON.parse(r.rights),ver:r.ver})
   const token=req=>/^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization||'')?.[1]
-  const clear=id=>{for(const [key,s] of sessions)if(s.uid===id)sessions.delete(key)}
+  const clear=id=>expire(sessions,s=>s.uid===id)
   function identify(req,optional=false,surface='admin'){
     const key=token(req),s=sessions.get(key)
     if(s&&s.surface===surface&&s.until>Date.now()){
@@ -161,7 +162,7 @@ export function staff(sql,read,books=()=>['demo','live']){
       })
     }
     const now=Date.now()
-    for(const [k,a] of attempts)if(a.end<now)attempts.delete(k)
+    expire(attempts,a=>a.end<now)
     const tryKey=login,stat=attempts.get(tryKey)||{count:0,end:now+300000}
     ensure(stat.count<8&&attempts.size<500,'尝试次数较多，请稍后再试',429)
     const u=one('SELECT * FROM staff_users WHERE login=?',login)
@@ -172,7 +173,7 @@ export function staff(sql,read,books=()=>['demo','live']){
     }
     attempts.delete(tryKey)
     const key=randomBytes(32).toString('hex'),until=now+8*3600000
-    for(const [k,s] of sessions)if(s.until<=now)sessions.delete(k)
+    expire(sessions,s=>s.until<=now)
     tx(()=>{run('UPDATE staff_users SET last_login=? WHERE id=?',date(),u.id);log(u,'','登录')})
     sessions.set(key,{surface,uid:u.id,version:u.ver,roleVer:u.role&&roleBy(u.role).ver,until})
     return {token:key,renew:!!u.renew}

@@ -80,7 +80,7 @@ function forecasts(sql,view,now=()=>new Date()){
     return {...data,review:{origin:when,created:saved.created,rev:saved.rev,rows}}
   }
   function tick(){for(const {id:book} of sql.prepare('SELECT id FROM books').all())update(book)}
-  return {get,reset,configure,tick,current:book=>update(book)}
+  return {get,reset,configure,tick,invalidate:()=>cache.clear(),current:book=>update(book)}
 }
 export {forecasts}
 

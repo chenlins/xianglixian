@@ -2,7 +2,7 @@ import {isSwap,returnState} from './returns.js'
 import {saleQty,sameSize} from './packs.js'
 
 // 数量以最小耗材单位计，单价为分。每次入库产生一个独立批次。
-import {balances} from './bins.js'
+import {balances,holdsStock} from './bins.js'
 const check=(ok,msg)=>{if(!ok)throw Error(msg)}
 const integer=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max
 const text=(s,n=200,req=false)=>{
@@ -272,7 +272,7 @@ export function planSupplies(db,lines,before,overrides=manualUses(before),wh=bef
   const invalid=errors.length>0,usage=usageRows(result)
   for(const row of usage){
     row.available=lots.reduce((n,l)=>n+(l.material===row.material?l.qty:0),0)+row.picks.reduce((n,x)=>n+x.qty,0)
-    if(wh&&db.network)for(const other of db.orders)if(other.id!==before?.id&&other.campaign&&other.status==='unpaid'&&(other.wh??1)===wh)
+    if(wh&&db.network)for(const other of db.orders)if(other.id!==before?.id&&holdsStock(other)&&(other.wh??1)===wh)
       row.available-=usageRows(other).find(x=>x.material===row.material)?.qty||0
     row.missing=Math.max(0,row.qty-row.available)
     if(row.missing)errors.push(row.name+' 库存不足，还缺 '+row.missing+' '+row.unit)

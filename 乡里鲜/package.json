@@ -1,6 +1,6 @@
 {
   "name": "xianglixian-local",
-  "version": "6.0.0",
+  "version": "6.8.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,6 +9,16 @@
   "scripts": {
     "start": "node src/host.mjs",
     "recovery": "node src/recovery-cli.mjs",
+    "regions": "node tools/vm.mjs regions",
+    "stress:scale": "node tools/delta-scale.mjs",
+    "stress:regions": "node tools/region-pressure.mjs",
+    "test:regions": "node tools/vm.mjs regions test",
+    "vm": "node tools/vm.mjs",
+    "test:vm": "node tools/vm.mjs test",
+    "mesh": "node tools/mesh.mjs",
+    "test:mesh": "node tools/mesh.mjs test",
+    "test:gateway": "node tools/mesh.mjs test-gateways",
+    "test:cluster": "node test/cluster-flow.mjs",
     "test:strong": "node test/strong-flow.mjs",
     "test:sync": "node test/sync-flow.mjs",
     "test:failover": "node test/failover-flow.mjs",

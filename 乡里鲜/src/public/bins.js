@@ -1,5 +1,8 @@
 // 实物流水保留原编号。调拨同时产生一正一负两个仓内变动，不新增采购或费用。
 const check=(ok,m)=>{if(!ok)throw Error(m)}
+// A booking holds stock until paid or cancelled. Expiry is applied by the
+// transactional clock so different local clocks never free a batch twice.
+export const holdsStock=o=>o.status==='unpaid'&&!!(o.campaign||o.holdUntil)
 export const warehouseOf=o=>o?.wh??1
 export function balances(db,material=false){
   const rows=material?db.supplyMoves:db.movements
@@ -21,7 +24,7 @@ export function balances(db,material=false){
 }
 export function goodsFree(db,skip=0){
   const balance=balances(db),held=new Map()
-  for(const o of db.orders)if(o.id!==skip&&o.campaign&&o.status==='unpaid')for(const l of o.lines)if(l.lot){
+  for(const o of db.orders)if(o.id!==skip&&holdsStock(o))for(const l of o.lines)if(l.lot){
     const key=warehouseOf(o)+'/'+l.lot
     held.set(key,(held.get(key)||0)+Math.round(l.qty*1000))
   }

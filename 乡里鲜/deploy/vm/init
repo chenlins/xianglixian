@@ -1,0 +1,80 @@
+#!/bin/sh
+# This initramfs runs inside a QEMU guest. Only attach an already formatted XLX data disk.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+mount -t devtmpfs devtmpfs /dev
+exec </dev/console >/dev/console 2>&1
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t tmpfs tmpfs /run
+mount -t tmpfs tmpfs /tmp
+mkdir -p /dev/pts /dev/shm /data /sys/fs/cgroup
+mount -t devpts devpts /dev/pts
+mount -t tmpfs tmpfs /dev/shm
+mount -t cgroup2 none /sys/fs/cgroup
+echo 'VM kernel' "$(uname -r)" "$(cat /proc/sys/kernel/random/boot_id)"
+for mod in virtio_pci virtio_blk virtio_net ext4 overlay bridge br_netfilter veth nf_conntrack virtio_console; do modprobe "$mod" || true; done
+fail(){
+  echo "VM STARTUP FAILED $1"
+  tail -n 14 /run/docker.log 2>/dev/null
+  while true; do sleep 60; done
+}
+i=0
+while [ $i -lt 80 ]; do i=$((i+1)); [ -e /dev/vdc ] && [ -d /sys/class/net/eth0 ] && break; sleep 0.1; done
+[ -e /dev/vdc ] || { ls -la /dev/v* /lib/modules; cat /proc/partitions; dmesg | tail -n 15; fail disks; }
+mount -t ext4 -o noatime /dev/vda /data || fail mount
+umask 077
+tr -d '\000' </dev/vdc >/run/xlx.env
+. /run/xlx.env
+case "$ID" in a|b|c) ;; *) fail identity;; esac
+hostname "vm-$ID"
+ip link set lo up
+ip addr add "$HOST_IP/24" dev eth0 || fail network
+ip link set eth0 up
+if [ "$XLX_REGION" = 1 ]; then
+  for n in 11 12 13; do
+    [ "$PREFIX" = "10.205.$n" ] || ip route add "10.205.$n.0/24" via "$PREFIX.1" dev eth0 || fail route
+  done
+fi
+echo "VM $ID $HOST_IP"
+mkdir -p /data/docker /data/state
+chown 1000:1000 /data/state
+mount --make-rshared / 2>/dev/null || true
+run_engine(){
+  dockerd --host=unix:///run/docker.sock --data-root=/data/docker --exec-root=/run/docker --storage-driver=overlay2 --feature containerd-snapshotter=false --iptables=false --ip6tables=false --bridge=none --ip-forward=false --ip-masq=false --log-driver=local >/run/docker.log 2>&1 &
+  engine=$!
+  i=0
+  while [ $i -lt 90 ]; do i=$((i+1)); docker info >/dev/null 2>&1 && return; sleep 0.3; done
+  fail engine
+}
+run_engine
+echo "Engine $(docker info --format '{{.ServerVersion}} {{.ID}}')"
+if [ "$(cat /data/release 2>/dev/null)" != "$RELEASE" ]; then
+  docker image load --quiet -i /dev/vdb || fail image
+  sh /opt/hosts/start.sh /run/xlx.env || fail services
+  echo "$RELEASE" >/data/release
+  sync
+else
+  docker start xlx-node xlx-gateway || sh /opt/hosts/start.sh /run/xlx.env || fail restart
+fi
+echo "VM READY $ID"
+stop(){
+  docker stop -t 12 xlx-gateway xlx-node
+  kill "$engine"
+  wait "$engine"
+  sync
+  poweroff -f
+}
+trap stop TERM INT
+if [ -e /dev/vport0p1 ]; then
+  (while true; do if read -r op </dev/vport0p1 && [ "$op" = stop ]; then kill -TERM 1; exit; fi; sleep 1; done) &
+fi
+while true; do
+  if ! kill -0 "$engine" 2>/dev/null; then run_engine; fi
+  for service in xlx-node xlx-gateway; do
+    if [ "$(docker inspect --format '{{.State.Running}}' "$service" 2>/dev/null)" != true ]; then
+      docker logs --tail 5 "$service" 2>&1
+      docker start "$service"
+    fi
+  done
+  sleep 5
+done

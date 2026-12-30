@@ -61,9 +61,10 @@ export function ticketImage(text){
   cache.set(text,png)
   return png
 }
-export function miniAPI(config,write,exchange=fetch,pay=null,known=b=>['demo','live'].includes(b),driver=null,notices=null){
-  const sessions=new Map()
-  const alive=()=>{for(const [k,v] of sessions)if(v.end<=Date.now())sessions.delete(k)}
+import {sharedSessions,expire} from './mesh-session.mjs'
+export function miniAPI(config,write,exchange=fetch,pay=null,known=b=>['demo','live'].includes(b),driver=null,notices=null,sessionDb=null){
+  const sessions=sharedSessions(sessionDb,'wx')
+  const alive=()=>expire(sessions,v=>v.end<=Date.now())
   return async (path,input,auth)=>{
     const {mode,book}=input
     if(process.env.XLX_CLOUD==='live')check(known(book)&&book.startsWith('live')&&mode==='wechat','云端仅允许正式微信登录',403)

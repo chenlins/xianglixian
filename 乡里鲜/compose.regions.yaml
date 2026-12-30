@@ -1,0 +1,54 @@
+x-vm: &vm
+  image: xlx-route-qemu:6.8
+  network_mode: service:lan
+  depends_on:
+    lan:
+      condition: service_healthy
+  devices: [/dev/kvm, /dev/net/tun]
+  cap_add: [NET_ADMIN]
+  restart: "no"
+  stop_grace_period: 10s
+  command: [sh, /opt/launch.sh]
+  init: true
+services:
+  lan:
+    image: xlx-route-qemu:6.8
+    devices: [/dev/net/tun]
+    cap_add: [NET_ADMIN]
+    volumes:
+      - "${XLX_REGIONS_DIR:?require VM data directory}/traffic:/metrics"
+    sysctls: {net.ipv4.ip_forward: "1"}
+    command: [sh, /opt/wan.sh]
+    init: true
+    healthcheck:
+      test: ["CMD","test","-f","/run/ready"]
+      interval: 2s
+      timeout: 1s
+      retries: 10
+    ports:
+      - "127.0.0.1:${XLX_REGIONS_PORT_0:-31186}:29186"
+      - "127.0.0.1:${XLX_REGIONS_PORT_1:-31187}:29187"
+      - "127.0.0.1:${XLX_REGIONS_PORT_2:-31188}:29188"
+      - "127.0.0.1:${XLX_REGIONS_PORT_3:-31189}:29189"
+      - "127.0.0.1:${XLX_REGIONS_PORT_4:-31190}:29190"
+      - "127.0.0.1:${XLX_REGIONS_PORT_5:-31191}:29191"
+      - "127.0.0.1:${XLX_REGIONS_PORT_6:-31192}:29192"
+      - "127.0.0.1:${XLX_REGIONS_PORT_7:-31193}:29193"
+  vma:
+    <<: *vm
+    environment: {MEMBER: a}
+    volumes:
+      - "${XLX_REGIONS_DIR:?require VM data directory}/a:/disk"
+      - "${XLX_REGIONS_DIR:?require VM data directory}/bundle:/bundle:ro"
+  vmb:
+    <<: *vm
+    environment: {MEMBER: b}
+    volumes:
+      - "${XLX_REGIONS_DIR:?require VM data directory}/b:/disk"
+      - "${XLX_REGIONS_DIR:?require VM data directory}/bundle:/bundle:ro"
+  vmc:
+    <<: *vm
+    environment: {MEMBER: c}
+    volumes:
+      - "${XLX_REGIONS_DIR:?require VM data directory}/c:/disk"
+      - "${XLX_REGIONS_DIR:?require VM data directory}/bundle:/bundle:ro"

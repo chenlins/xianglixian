@@ -1,8 +1,10 @@
 // 独立的备机探测进程。只接受本机监督进程的 IPC 指令，无公网控制端口。
+import {voter} from './ha-voter.mjs'
 import {preparePair} from './ha-pair.mjs'
 import {reconcile,reserveRange} from './ha-reconcile.mjs'
 import {replicate,audit,verify} from './ha-copy.mjs'
 import {explanation} from './recovery.mjs'
+const member=process.env.XLX_VOTER_DIR?voter(process.env.XLX_VOTER_DIR,process.env.XLX_VOTER_ID,process.env.XLX_VOTER_GROUP):null
 const roles=['admin','customer','store','wechat']
 async function check(port,secret){
   return Promise.all(roles.map(async(role,i)=>{
@@ -20,6 +22,7 @@ process.on('message',async m=>{
   try{
     let result
     if(m.op==='probe')result=await check(m.port,m.secret)
+    else if(m.op==='member'&&member)result=member(m)
     else if(m.op==='pair')result=await preparePair(m)
     else if(m.op==='merge')result=reconcile(m)
     else if(m.op==='reserve')result=reserveRange(m.file)

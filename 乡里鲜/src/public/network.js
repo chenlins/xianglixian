@@ -1,5 +1,5 @@
 import {ranked,candidates,quoteOf,readQuote} from './routing.js'
-import {balances,goodsFree,warehouseOf} from './bins.js'
+import {balances,goodsFree,warehouseOf,holdsStock} from './bins.js'
 import {planSupplies,usageRows} from './materials.js'
 import {balanceRows} from './stock.js'
 import {countable} from './packs.js'
@@ -62,7 +62,7 @@ export function networkChange(db,a){
 }
 export function localStock(db){
   const goods=balances(db),free=goodsFree(db),bags=balances(db,true),held=new Map()
-  for(const o of db.orders)if(o.campaign&&o.status==='unpaid')for(const x of usageRows(o)){
+  for(const o of db.orders)if(holdsStock(o))for(const x of usageRows(o)){
     const k=warehouseOf(o)+'/'+x.material
     held.set(k,(held.get(k)||0)+x.qty)
   }
@@ -71,7 +71,7 @@ export function localStock(db){
   for(const {id:wh} of network(db).warehouses){
     for(const l of lots){
       const qty=goods(wh,l.id),available=free(wh,l.id),p=find(db.products,l.kind)
-      check(available>=0,p.name+' 已被团购预占，请先核对调出仓可用库存')
+      check(available>=0,p.name+' 已被订单预占，请先核对调出仓可用库存')
       if(!qty)continue
       rows.push({wh,lot:l.id,material:false,name:p.name,unit:p.unit,batch:l.batch,cost:l.cost,qty,free:available,expiry:l.expiry,
         stopped:l.stopped?'暂停出库':l.expiry&&l.expiry<dateStr()?'已过期':''})
@@ -84,7 +84,7 @@ export function localStock(db){
       rows.push({wh,lot:m.id,material:true,name:p.name,unit:p.unit,batch:'耗材 #'+m.id,cost:m.cost,qty,free:qty-cut})
     }
   }
-  check(![...held.values()].some(Boolean),'仓内耗材已被团购预占，请核对可用数量')
+  check(![...held.values()].some(Boolean),'仓内耗材已被订单预占，请核对可用数量')
   return rows
 }
 export function assign(db,o,old,a){

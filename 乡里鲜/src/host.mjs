@@ -1,4 +1,5 @@
 import {fork} from 'node:child_process'
+import {Trio} from './ha-trio.mjs'
 import {StrongFailover as Failover} from './ha-strong.mjs'
 import {Monitor} from './monitor.mjs'
 import {sampler} from './probe.mjs'
@@ -24,6 +25,7 @@ process.on('exit',()=>{
 })
 const monitor=new Monitor(p.folder)
 const ha=new Failover(p.folder,monitor)
+const trio=new Trio(p.folder,monitor)
 startup.finish(false)
 for(const f of readdirSync(p.state)){
   if(/^[a-f0-9-]{36}$/.test(f)||/^B\d{17}-[a-f0-9]{12}\.tmp$/.test(f))cleanUnder(p.state,join(p.state,f))
@@ -64,7 +66,7 @@ async function sample(){
 }
 async function finish(){
   closing=true;clearInterval(jobs);clearInterval(samplerTimer)
-  await ha.close()
+  await Promise.all([ha.close(),trio.close()])
   monitor.checkBackup();monitor.save(true)
   await flush()
 }
@@ -90,8 +92,9 @@ function serve(testing=false,restarted=false){
       phase(message.reason==='quit'?'stopping':'restoring')
     }
     if(message.type==='request')monitor.request(message)
-    if(message.type==='failover'){
-      ha.action(message.a,message.who)
+    if(message.type==='failover'||message.type==='cluster'){
+      const lab=message.type==='cluster'?trio:ha
+      lab.action(message.a,message.who)
         .then(value=>reply({type:'result',id:message.id,value}))
         .catch(e=>reply({type:'result',id:message.id,error:explanation(e)}))
     }
@@ -151,3 +154,4 @@ function serve(testing=false,restarted=false){
 }
 serve()
 ha.resume()
+trio.resume()

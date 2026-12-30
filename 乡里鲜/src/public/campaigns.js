@@ -1,4 +1,5 @@
 // 团购按北京时间（分钟）运行。数量是销售份数，库存及采购按基本单位。
+import {holdsStock} from './bins.js'
 import {pendingPickup} from './pickup.js'
 import {saleQty,stockQty} from './packs.js'
 import {product,balanceRows,plus} from './stock.js'
@@ -14,6 +15,7 @@ const valid=(n,max=99999)=>Number.isSafeInteger(n)&&n>0&&n<=max
 const name=(v,n=40)=>{check(typeof v==='string'&&v.trim()&&v.trim().length<=n,'请核对团购名称或备注长度');return v.trim()}
 export const minute=(ms=Date.now())=>new Date(ms+28800000).toISOString().slice(0,16)
 const time=t=>typeof t==='string'&&/^20\d\d-\d\d-\d\dT\d\d:\d\d$/.test(t)&&Number.isFinite(Date.parse(t+'Z'))&&new Date(t+'Z').toISOString().slice(0,16)===t
+export const webDeadline=created=>minute(Date.parse(created)+15*60*1000)
 export const campaign=(db,id)=>by(db.campaigns,id)
 export const phase=(g,at=minute())=>g.result||(at<g.start?'soon':at<g.end?'open':'closing')
 export const phases={soon:'待开团',open:'拼团中',closing:'正在截单',won:'已成团',failed:'未成团',void:'已取消'}
@@ -40,7 +42,7 @@ export function counts(g,orders){
 }
 export function reservations(db){
   const lots=new Map(),supplies=new Map()
-  for(const o of db.orders)if(o.campaign&&o.status==='unpaid'){
+  for(const o of db.orders)if(holdsStock(o)){
     for(const l of o.lines)if(l.lot)lots.set(l.lot,plus(lots.get(l.lot)||0,l.qty))
     for(const r of usageRows(o))supplies.set(r.material,(supplies.get(r.material)||0)+r.qty)
   }
@@ -48,8 +50,8 @@ export function reservations(db){
 }
 export function auditReservations(db){
   const {lots,supplies}=reservations(db)
-  if(lots.size)for(const l of balanceRows(db))check(l.qty>=(lots.get(l.id)||0),'库存不足，部分商品已被团购预占')
-  if(supplies.size)for(const m of supplyValues(db))check(m.qty>=(supplies.get(m.id)||0),m.name+' 库存不足，部分包装已被团购预占')
+  if(lots.size)for(const l of balanceRows(db))check(l.qty>=(lots.get(l.id)||0),'库存不足，部分商品已被订单预占')
+  if(supplies.size)for(const m of supplyValues(db))check(m.qty>=(supplies.get(m.id)||0),m.name+' 库存不足，部分包装已被订单预占')
 }
 function definition(db,p,restore=false){
   const {start,end,pickup,min,limit,stores,items}=p
@@ -84,6 +86,13 @@ export function checkJoin(db,g,a,phone,owner){
   check(n<=g.limit,'每人本团合计限购 '+g.limit+' 份')
 }
 export function guardGroup(db,a){
+  if(a.op==='move'||a.k==='orders'){
+    const edits=new Set(a.op==='move'?a.ids:[a.id])
+    for(const o of db.orders)if(!o.campaign&&o.holdUntil&&edits.has(o.id)){
+      check(a.op==='move','线上预订请保留原单，需修改时请先取消')
+      if(holdsStock(o))check(a.to==='cancel'||minute()<o.holdUntil,'预占已过期，请重新下单')
+    }
+  }
   if(!db.campaigns?.length)return
   if(a.op==='product'||a.k==='stores'&&(a.op==='delete'||a.p?.enabled===false)){
     for(const g of db.campaigns){
@@ -119,7 +128,7 @@ export function guardGroup(db,a){
 }
 // 到时任务与人工提前截单共用同一结算入口。保留截单成员，售后只调整履约清单。
 export function due(db,at=minute()){
-  return !!db.campaigns?.some(g=>!g.result&&g.end<=at)||db.orders.some(o=>o.campaign&&o.status==='unpaid'&&o.holdUntil<=at)
+  return !!db.campaigns?.some(g=>!g.result&&g.end<=at)||db.orders.some(o=>holdsStock(o)&&o.holdUntil<=at)
 }
 export function groupChange(db,a,apply,total,at=minute()){
   db.campaigns??=[]
@@ -141,7 +150,7 @@ export function groupChange(db,a,apply,total,at=minute()){
   }
   if(a.action==='tick'){
     for(const g of db.campaigns)if(!g.result&&g.end<=at)close(g)
-    const expired=db.orders.filter(o=>o.campaign&&o.status==='unpaid'&&o.holdUntil<=at).map(o=>o.id)
+    const expired=db.orders.filter(o=>holdsStock(o)&&o.holdUntil<=at).map(o=>o.id)
     if(expired.length)apply(db,{op:'move',ids:expired,to:'cancel'})
     return
   }
@@ -245,7 +254,10 @@ export function readCampaigns(input,db,ids){
   for(const [i,o] of db.orders.entries()){
     const raw=input.orders[i]
     if(raw.campaign===undefined){
-      check(!raw.holdUntil,'团购关联丢失')
+      if(raw.holdUntil!==undefined){
+        check(o.web&&time(raw.holdUntil)&&raw.holdUntil===webDeadline(o.web.created),'线上订单预占期限异常')
+        o.holdUntil=raw.holdUntil
+      }
       if(raw.delivery){
         check(time(raw.delivery.at)&&/^CC\d{6}-\d+ · /.test(raw.delivery.note),'普通订单配送记录无效')
         o.delivery={at:raw.delivery.at,note:name(raw.delivery.note,120)}

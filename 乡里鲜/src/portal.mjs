@@ -1,3 +1,4 @@
+import {area} from './site-area.mjs'
 import {enroll,manage,publicFamily,prep,issueOne,nextDue} from './public/family.js'
 import {savePeriod} from './public/domain.js'
 import {randomUUID} from 'node:crypto'
@@ -9,7 +10,7 @@ import {publicGroups,reportLoss,lossHold,lossOptions,orderLosses,externalLoss,lo
 import {partsOf,signBatch,reserved,occupied} from './public/batches.js'
 import {docsFor,tripOf,tripNo,tripFor} from './public/delivery.js'
 import {scaleInfo,blockedWeight} from './public/weight.js'
-import {campaign,checkJoin,progress,counts,phase,phases,groupStatus,winning,manifests,minute,reservations,auditReservations,pendingRefund} from './public/campaigns.js'
+import {webDeadline,campaign,checkJoin,progress,counts,phase,phases,groupStatus,winning,manifests,minute,reservations,auditReservations,pendingRefund} from './public/campaigns.js'
 import {performance} from './public/storestats.js'
 import {storeStatement} from './public/storefees.js'
 import {randomInt,randomBytes,createHash} from 'node:crypto'
@@ -21,7 +22,7 @@ import {caseLabel,kinds,serviceRows} from './public/after.js'
 import {ranked,candidates,etaFor,mapActive} from './public/routing.js'
 import {route,dispatchText,areaName,auditNetwork} from './public/network.js'
 import {goodsFree} from './public/bins.js'
-import {planSupplies,supplyValues} from './public/materials.js'
+import {planSupplies,supplyValues,usageRows} from './public/materials.js'
 
 const check=(ok,message,status=400)=>{if(!ok)throw Object.assign(Error(message),{status})}
 const now=()=>new Date().toISOString()
@@ -31,7 +32,8 @@ const locationOf=(b,id)=>{
   const p=b.routing?.points.find(x=>x.id===id)
   return p?{location:{lat:p.lat,lng:p.lng}}:{}
 }
-const stores=db=>db.stores.filter(s=>s.enabled).map(({id,name,address,hours})=>({id,name,...locationOf(db,id),address:address+(route(db,id).area?' · '+areaName(db,route(db,id).area):''),...(hours?{hours}:{})}))
+const regionHint=(db,id,address,name)=>process.env.XLX_REGION==='1'?{zone:area(locationOf(db,id).location,address,name)}:{}
+const stores=db=>db.stores.filter(s=>s.enabled).map(({id,name,address,hours})=>({id,name,...locationOf(db,id),...regionHint(db,id,address,name),address:address+(route(db,id).area?' · '+areaName(db,route(db,id).area):''),...(hours?{hours}:{})}))
 const number=o=>'XL'+o.date.replaceAll('-','').slice(2)+String(o.id).padStart(4,'0')
 const status=o=>o.status!=='packed'?o.status:o.arrived?'ready':'packed'
 const lines=o=>(o.status==='refund'?originalLines(o):remainingLines(o)).map(l=>({
@@ -164,7 +166,7 @@ function offers(db){
 }
 function caption(db,o){
   const g=campaign(db,o.campaign)
-  if(!g)return {}
+  if(!g)return o.holdUntil&&o.status==='unpaid'?{groupText:'库存已预占至 '+o.holdUntil.replace('T',' ')+'，超时自动取消'}:{}
   const pending=pendingRefund(db,o)
   const text=[g.title,o.family?'家庭套餐':phases[phase(g)],(o.family?g.pickup.slice(0,10):g.pickup.replace('T',' '))+' 提货']
   const trip=tripOf(db,o)
@@ -320,6 +322,12 @@ function customer(db,a,miniBook,support,book,rev){
   }
   if(draft!==db)Object.assign(db,draft)
   o.web={owner,...(entry?{promo:entry.id}:{}),phone:digest(phone),nonce:a.nonce,created:now(),code:codeFor(db),...(miniBook?{ticket:newTicket()}:{})}
+  if(!g&&process.env.XLX_REGION==='1'&&process.env.XLX_MESH_NODE==='1'&&
+      (o.lines.some(l=>l.lot)||usageRows(o).length)){
+    o.holdUntil=webDeadline(o.web.created)
+    auditReservations(db)
+    auditNetwork(db)
+  }
   return {data:{...info(),submitted:o.id},changed:true}
 }
 function forStore(o){

@@ -24,7 +24,19 @@ export const input=(label,k,v='',extra='')=>`<label class="field">${label}<input
 const pwd=(label,k='password',old=false)=>input(label,k,'',`type="password" minlength="10" maxlength="128" required autocomplete="${old?'current-password':'new-password'}"`)
 export const stamp=t=>t?new Date(new Date(t).getTime()+28800000).toISOString().slice(0,19).replace('T',' '):'—'
 export const tag=b=>/^(demo|live)\d*$/.test(b)?(b.startsWith('live')?'正式':'演示')+'账本'+(b.match(/\d+$/)?.[0]||''):'系统'
-export const state=await auth({action:'state'})
+async function readSession(){
+  if(!['31186','32186'].includes(location.port))return auth({action:'state'})
+  for(let i=0;i<10;i++){
+    try{
+      const r=await fetch('/session',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"action":"state"}'})
+      if(r.status<500)return await r.json()
+    }catch{}
+    app.textContent='机房正在切换，正在恢复登录状态…'
+    await new Promise(resolve=>setTimeout(resolve,1000))
+  }
+  return auth({action:'state'})
+}
+export const state=await readSession()
 export const me=state.user
 const changeBody=()=>pwd('当前密码','old',true)+pwd('新密码 · 至少 10 位')+pwd('确认新密码','confirm')
 function submit(form,fn){
@@ -46,7 +58,7 @@ function enter(){
   const setup=state.setup,renew=me?.renew
   const title=setup?'创建店主账号':renew?'更换临时密码':'登录管理后台'
   app.innerHTML=`<div class="xlSign"><form><div class="xlLogo"><img src="/logo.svg" alt="">乡里鲜</div>
-  <h1>${state.lab?'双机演练 · ':''}${title}</h1><p>${state.lab?'演练站使用独立测试账号，不与本机管理后台共用。':setup?'首次使用，由店主本人设置。这一账号管理演示和正式两个账本。':renew?'欢迎，'+h(me.name)+'。请在下方输入临时密码，并设置自己的新密码。':'请使用店主或员工账号登录。'}</p>
+  <h1>${state.regions?'跨机房演练 · ':state.hosts?'跨服务器演练 · ':state.mesh?'分布式演练 · ':state.trio?'三机演练 · ':state.lab?'双机演练 · ':''}${title}</h1><p>${state.lab?'演练站使用独立测试账号，不与本机管理后台共用。':setup?'首次使用，由店主本人设置。这一账号管理演示和正式两个账本。':renew?'欢迎，'+h(me.name)+'。请在下方输入临时密码，并设置自己的新密码。':'请使用店主或员工账号登录。'}</p>
   ${renew?changeBody():input('登录账号','login','','autocomplete="username" minlength="3" maxlength="32" required placeholder="字母或数字开头，至少 3 位"')+
   (setup?input('店主姓名','name','','required maxlength="32"'):'')+pwd(setup?'密码 · 至少 10 位':'密码','password',!setup)+(setup?pwd('确认密码','confirm'):'')}
   <div role="alert" class="err"></div><button class="primary" type="submit">${setup?'创建并进入后台':renew?'保存并重新登录':'登录'}</button>

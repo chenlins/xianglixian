@@ -6,16 +6,24 @@ const choice=wx.getStorageSync(companyKey)
 if(choice&&new RegExp('^'+settings.book+'[0-9]*$').test(choice.id))cfg.book=choice.id
 const modeKey='xlx.testWechat.'+cfg.baseURL
 if(testable&&wx.getStorageSync(modeKey))cfg.mode='wechat'
-const scope=()=>'xlx.'+cfg.mode+'.'+cfg.book+'.'
+// 分布式演练使用独立账号。切换本机站点时保留原站登录与购物车。
+const meshScope=/^http:\/\/(127\.0\.0\.1|localhost):(27189|28189|29189|30189|31189|32189)$/.test(cfg.baseURL)?cfg.baseURL+'.':''
+const scope=()=>'xlx.'+meshScope+cfg.mode+'.'+cfg.book+'.'
 const local=k=>wx.getStorageSync(scope()+k)
 const save=(k,v)=>wx.setStorageSync(scope()+k,v)
 const clear=k=>wx.removeStorageSync(scope()+k)
+const siteZones={}
+const regional=/:3[12]189$/.test(meshScope.slice(0,-1))
 function send(path,body,session){
+  const hint=regional&&({成都:'a',上海:'b',深圳:'c'}[cfg.testCity]||siteZones[cfg.book+'-'+(body.store||body.point)])
   return new Promise((resolve,reject)=>wx.request({
     url:cfg.baseURL+'/wx/'+path,method:'POST',timeout:body?.op==='lossReport'?60000:13000,
-    header:{'content-type':'application/json','X-XLX-Client':'miniprogram',...(session?{Authorization:'Bearer '+session}:{})},
+    header:{'content-type':'application/json','X-XLX-Client':'miniprogram',...(['a','b','c'].includes(hint)?{'X-XLX-Zone':hint}:{}),...(session?{Authorization:'Bearer '+session}:{})},
     data:{...body,mode:cfg.mode,book:cfg.book},
     success(r){
+      if(regional&&r.statusCode===200&&Array.isArray(r.data?.stores)){
+        for(const p of r.data.stores)if(p.zone)siteZones[cfg.book+'-'+p.id]=p.zone
+      }
       if(r.statusCode===200&&r.data&&typeof r.data==='object')resolve(r.data)
       else reject(Object.assign(Error(r.data.error||'服务暂不可用'),{status:r.statusCode}))
     },

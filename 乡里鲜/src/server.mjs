@@ -1,5 +1,6 @@
 const labSecret=process.send&&process.env.XLX_LAB_SECRET
 const pairMode=!!labSecret&&process.env.XLX_LAB_STRICT==='1'
+const meshMode=pairMode&&process.env.XLX_MESH_NODE==='1'
 let labOffline=false,ledgerLocked=!!labSecret&&process.env.XLX_LAB_LEDGER_LOCK==='1'
 const lockedMessage='接管后正在核对微信交易，已暂停新的收退款，请勿重复提交'
 if(labSecret){
@@ -36,6 +37,7 @@ import {companies as registry,scope} from './companies.mjs'
 import {miniAPI,readSettings} from './wechat.mjs'
 import {portal,ownerFor,previous,reconcile,accessKeys} from './portal.mjs'
 import http from 'node:http'
+import {captureChanges} from './mesh-delta.mjs'
 import {seedStock} from './public/stock.js'
 import {randomUUID} from 'node:crypto'
 import {DatabaseSync} from 'node:sqlite'
@@ -92,6 +94,17 @@ db.exec('CREATE TABLE IF NOT EXISTS loss_photos(book TEXT NOT NULL,record INTEGE
 const requests=support(db)
 const revisions=db.prepare('SELECT rev FROM books WHERE id=?')
 const viewCache=new Map()
+const externalVersion=meshMode&&process.env.XLX_REGION==='1'?db.prepare('PRAGMA data_version'):null
+let observed=externalVersion?.get().data_version
+function invalidateReplica(){
+  if(!externalVersion)return
+  const next=externalVersion.get().data_version
+  if(observed===next)return
+  viewCache.clear()
+  requests.invalidate()
+  demand.invalidate()
+  observed=next
+}
 function snapshot(id){
   const cached=viewCache.get(id)
   if(cached&&cached.rev===revisions.get(id).rev)return cached
@@ -104,7 +117,7 @@ function adminView(id){
   return {rev,db:list.length?{...book,requests:list}:book}
 }
 const org=registry(db,snapshot)
-const staffDB=staff(db,snapshot,()=>org.all().map(c=>c.id))
+const staffDB=staff(db,snapshot,()=>org.all().map(c=>c.id),meshMode)
 function visible(id,user){
   const company=org.names(id).find(x=>x.id===id)
   return user.owner?{...adminView(id),company}:{...staffView(user,adminView(id)),company}
@@ -222,7 +235,7 @@ function write(id,a,role,mini=false,internal,user,confirmation){
     const {rev,db:book}=snapshot(id)
     const data=portal(book,role,id,a,companyKey,rev,mini,requests).data
     tracking.decorate(id,book,data)
-    if(role==='store'&&a.op==='promoImage')return promoImage(id,data.code,ports.customer)
+    if(role==='store'&&a.op==='promoImage')return promoImage(id,data.code,publicPorts.customer)
     if(role==='store'&&a.op==='points')data.stores=data.stores.map(s=>({...s,personal:staffDB.isPersonal(id,s.id)}))
     if(employee&&a.op==='list'){data.employee=employee.name;data.canEarn=!!employee.rights.payout;data.canPick=employee.rights.counter.includes('u')}
     if(role==='customer')data.staffLast=chat.notice(id,a.token,mini)
@@ -411,7 +424,7 @@ const files={'/':'index.html','/style.css':'style.css','/domain.js':'domain.js',
 files['/daily.js']='daily.js'
 files['/purchases.js']='purchases.js'
 files['/storefees.js']='storefees.js'
-for(const file of ['failover.js','failover.css','monitor.js','monitor.css','recovery.js','recovery.css','notices.js','notices.css','liability.js','lossdesk.js','loss.js','relay.js','batches.js','scheduler.js','scheduledesk.js','schedule.css','motor.js','motordesk.js','motor.css','driverdesk.js','driver.css','routing.js','mapdesk.js','map.css','bins.js','network.js','networkdesk.js','network.css','advisor.js','advisor.css','strategy.js','family.js','familydesk.js','family.css','familyshop.js','partnership.js','storestats.js','partnerdesk.js','partners.css','deals.js','dealsdesk.js','deals.css','channels.js','channelstats.js','channeldesk.js','channel.css','weight.js','weighdesk.js','weigh.css','wxpay.js','wxpay.css','session.js','team.js','team.css','work.js','campaigns.js','groupdesk.js','groupdesk.css','delivery.js','fleet.js','fleet.css','quality.js','trace.js','trace.css','pickup.js','late.js','late.css','profit.js','profitdesk.js','profit.css','funds.js','cashdesk.js','cash.css'])files['/'+file]=file
+for(const file of ['mesh.js','mesh.css','cluster.js','cluster.css','failover.js','failover.css','monitor.js','monitor.css','recovery.js','recovery.css','notices.js','notices.css','liability.js','lossdesk.js','loss.js','relay.js','batches.js','scheduler.js','scheduledesk.js','schedule.css','motor.js','motordesk.js','motor.css','driverdesk.js','driver.css','routing.js','mapdesk.js','map.css','bins.js','network.js','networkdesk.js','network.css','advisor.js','advisor.css','strategy.js','family.js','familydesk.js','family.css','familyshop.js','partnership.js','storestats.js','partnerdesk.js','partners.css','deals.js','dealsdesk.js','deals.css','channels.js','channelstats.js','channeldesk.js','channel.css','weight.js','weighdesk.js','weigh.css','wxpay.js','wxpay.css','session.js','team.js','team.css','work.js','campaigns.js','groupdesk.js','groupdesk.css','delivery.js','fleet.js','fleet.css','quality.js','trace.js','trace.css','pickup.js','late.js','late.css','profit.js','profitdesk.js','profit.css','funds.js','cashdesk.js','cash.css'])files['/'+file]=file
 files['/payout.js']='payout.js'
 files['/buy.js']='buy.js'
 files['/buy.css']='buy.css'
@@ -434,8 +447,10 @@ files['/stock.js']='stock.js'
 files['/stock.css']='stock.css'
 files['/customers.js']='customers.js'
 files['/customers.css']='customers.css'
-const wechat=miniAPI(()=>readSettings(folder),write,fetch,{...pay,mini(...args){if(ledgerLocked)throw Object.assign(Error(lockedMessage),{status:409});return pay.mini(...args)}},org.known,(book,a,who)=>{sweep(book);const data=tracking.mini(book,a,who);if(a.op==='finish')sweep(book);return data},messages.customer)
+const wechat=miniAPI(()=>readSettings(folder),write,fetch,{...pay,mini(...args){if(ledgerLocked)throw Object.assign(Error(lockedMessage),{status:409});return pay.mini(...args)}},org.known,(book,a,who)=>{sweep(book);const data=tracking.mini(book,a,who);if(a.op==='finish')sweep(book);return data},messages.customer,meshMode?db:null)
 const ports={admin:port,customer:port+1,store:port+2,wechat:port+3}
+const entryPort=meshMode?Number(process.env.XLX_MESH_PUBLIC||27186):port
+const publicPorts={admin:entryPort,customer:entryPort+1,store:entryPort+2,wechat:entryPort+3}
 const runKey=randomUUID()
 const types={html:'text/html',css:'text/css',js:'text/javascript',svg:'image/svg+xml',png:'image/png'}
 const servers=[]
@@ -461,14 +476,14 @@ if(managed){
 function monitorAction(a,actor,type='monitor'){
   return new Promise((resolve,reject)=>{
     const id=++rpc
-    const timer=setTimeout(()=>{waiting.delete(id);reject(Error('监控进程响应超时，请查看记录确认结果'))},type==='failover'?45000:6000)
+    const timer=setTimeout(()=>{waiting.delete(id);reject(Error('监控进程响应超时，请查看记录确认结果'))},['failover','cluster'].includes(type)?45000:6000)
     waiting.set(id,{timer,resolve,reject})
     tell({type,id,a,who:actor.name+' · '+actor.login})
   })
 }
 const endpoints=new Set(['api','session','team','access','companies','notices','wxpay','recovery','amap','care','driver','revision','forecast','daily','advisor','channels','lossPhoto'])
 function observe(req,res,role){
-  if(!managed||maintenance||req.url==='/health'||req.url==='/monitor'||req.url==='/quit')return
+  if(!managed||maintenance||req.url==='/health'||req.url==='/monitor'||req.url==='/cluster'||req.url==='/quit')return
   const route=req.url.split('?')[0]
   if(req.method==='GET'&&Object.hasOwn(files,route))return
   const callback=role==='wechat'&&/^\/wxpay\/notify\/(pay|refund)$/.exec(route)?.[1]
@@ -499,6 +514,13 @@ function stopServices(request){
 files['/lossform.js']='lossform.js'
 const common={'/lossform.js':'lossform.js','/familyshop.js':'familyshop.js','/logo.svg':'logo.svg','/icons.js':'icons.js','/portal.css':'portal.css','/portal.js':'portal.js','/farm.svg':'farm.svg'}
 Object.assign(files,common,{'/ports':'ports.html','/ports.js':'ports.js'})
+// This private work file is disposable. The durable replica, cursor and
+// Raft acknowledgement still use their full durability settings.
+if(externalVersion)db.exec('PRAGMA synchronous=NORMAL')
+// In regional simulation this is a disposable candidate on WAL. Only
+// the majority log and the FULL-synchronous confirmed replica authorize ACKs.
+if(externalVersion)db.exec('PRAGMA synchronous=NORMAL')
+const changes=externalVersion?captureChanges(db):null
 function serve(role){
   const host='127.0.0.1:'+ports[role]
   const pages=role==='admin'?files:{...common,'/':role+'.html','/live':role+'.html',['/'+role+'.js']:role+'.js'}
@@ -517,6 +539,8 @@ function serve(role){
         res.setHeader('Connection','close')
         return json({error:'站点切换中，请稍后再试'},503)
       }
+      if(externalVersion&&(req.method==='POST'||req.url.startsWith('/api/')||!req.url.includes('.')))invalidateReplica()
+      if(changes&&role==='admin'&&req.url==='/_ha-changes'&&req.method==='POST')return json(changes())
       if(pairMode&&role==='admin'&&req.url==='/_ha-clock'&&req.method==='POST'){await pairClock();return json({ok:true})}
       const catalog=/^\/companies\/(demo|live)$/.exec(req.url)
       if(role!=='admin'&&catalog&&req.method==='GET'){
@@ -579,7 +603,7 @@ function serve(role){
         }
         if(req.url==='/session'){
           const a=await body(),result=staffDB.login(req,a)
-          if(labSecret&&a.action==='state')result.lab=true
+          if(labSecret&&a.action==='state'){result.lab=true;result.mesh=meshMode;result.regions=meshMode&&process.env.XLX_REGION==='1';result.hosts=meshMode&&process.env.XLX_HOST_MODE==='1';result.trio=process.env.XLX_LAB_TRIO==='1'}
           return json(result)
         }
         const current=()=>{
@@ -656,13 +680,35 @@ function serve(role){
             if(book!=='live')throw Error('演示账本请使用本机推广码')
             return json(await nativeImage(readSettings(folder),x.code))
           }
-          return json(promoImage(book,x.code,ports.customer))
+          return json(promoImage(book,x.code,publicPorts.customer))
         }
-        if(req.url==='/failover'){
+        if(req.url==='/mesh'||req.url==='/vm'||req.url==='/regions'){
+          const regional=req.url==='/regions'||meshMode&&process.env.XLX_REGION==='1'
+          const vm=req.url==='/vm'||meshMode&&process.env.XLX_HOST_MODE==='1'
+          await body()
+          staffDB.owner(current())
+          if(labSecret&&(!meshMode||regional&&process.env.XLX_REGION!=='1'||vm&&process.env.XLX_HOST_MODE!=='1'))return json({error:'请从本机管理后台打开分布式监控'},403)
+          let key
+          try{key=meshMode?process.env.XLX_MESH_KEY:readFileSync(resolve(folder,regional?'.regions':vm?'.vm':'.mesh','observer.key'),'utf8').trim()}catch{}
+          if(!key)return json({offline:true,reason:regional?'跨机房演练尚未启动，请执行 npm run regions -- up':vm?'虚拟机演练尚未启动，请执行 npm run vm -- up':'尚未配置演练站，请在项目目录执行 npm run mesh -- up'})
+          try{
+            const status=port=>fetch('http://127.0.0.1:'+port+'/status',{headers:{'x-xlx-observer':key},redirect:'error',signal:AbortSignal.timeout(3200)})
+            // The desktop dashboard stays available during a VIP handoff, even if both gateways are down.
+            const result=meshMode?await status(8104):await Promise.any((regional?[31191,31192,31193]:vm?[29191,29192,29193]:[27191,27192,27193]).map(async port=>{
+              const r=await status(port)
+              if(!r.ok)throw Error()
+              return r
+            })).catch(()=>status(regional?31190:vm?29190:27190))
+            if(result.status===503)return json({offline:true,reason:'未取得多数确认，交易受保护。请检查节点和网络，恢复后核对原订单。'})
+            if(!result.ok)throw Error()
+            return json(await result.json())
+          }catch{return json({offline:true,reason:regional?'无法取得跨机房多数确认，请检查三条链路和虚拟机。恢复后请核对原订单。':vm?'未能读取三台服务器的多数状态，请检查虚拟机、网卡和 Docker 引擎。':'无法连接演练站，请检查 Docker、统一入口和三个容器。'})}
+        }
+        if(req.url==='/failover'||req.url==='/cluster'){
           const a=await body(),actor=current()
           staffDB.owner(actor)
           if(!managed||labSecret)return json({error:'请从独立管理后台使用异地监控'},403)
-          return json(await monitorAction(a,actor,'failover'))
+          return json(await monitorAction(a,actor,req.url==='/cluster'?'cluster':'failover'))
         }
         if(req.url==='/monitor'){
           const a=await body(),actor=current()
@@ -720,7 +766,7 @@ function serve(role){
             account=!config.appid?'服务端尚未配置 AppID':project.appid!==config.appid?'小程序和服务端 AppID 不一致':
               !config.secret?'AppID 已匹配，等待测试号 AppSecret':'AppID 已匹配，密钥已配置，登录结果以微信验证为准'
           }catch{}
-          return json({ports,stores,account})
+          return json({ports:publicPorts,stores,account:meshMode?'分布式演练仅支持 mock 模拟登录与支付':account})
         }
         const desk=/^\/desk\/((?:demo|live)\d*)$/.exec(req.url)
         if(desk){

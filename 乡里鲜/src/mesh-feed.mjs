@@ -1,0 +1,246 @@
+import {gzipSync,gunzipSync} from 'node:zlib'
+import {randomUUID} from 'node:crypto'
+import {DatabaseSync} from 'node:sqlite'
+import {existsSync,readFileSync,writeFileSync,renameSync,unlinkSync} from 'node:fs'
+import {hash,Replica,count,empty,schema} from './mesh-delta.mjs'
+import {rpc,publish,compareHead} from './mesh-consensus.mjs'
+import {VersionConflict,committed,refreshWorker} from './mesh-write.mjs'
+import {insist} from './archive.mjs'
+const code=x=>Buffer.from(x).toString('base64')
+const put=(key,value)=>({request_put:{key:code(key),value:code(value)}})
+const read=key=>({request_range:{key:code(key)}})
+const key=s=>'delta/v1/commit/'+s
+const path=(id,part,i)=>'delta/v1/shard/'+part+'/'+id+'/'+i
+const limit=384*1024
+// A short-lived FIFO admission ticket bounds contention for popular stock.
+// A ticket grants no write authority. The final head CAS is mandatory even
+// if the ticket expires. Failed sites cannot hold the queue indefinitely.
+export async function admission(onWait){
+  const lease=await rpc('lease/grant',{TTL:'14'})
+  insist(lease.ID,'未获得调度凭据')
+  const release=async()=>{try{await rpc('lease/revoke',{ID:lease.ID},800)}catch{}}
+  const self=code('delta/turn/'+randomUUID())
+  try{
+    await rpc('kv/put',{key:self,value:code('1'),lease:lease.ID})
+    const until=performance.now()+12800
+    let last=0
+    while(performance.now()<until){
+      const list=await rpc('kv/range',{key:code('delta/turn/'),range_end:code('delta/turn0'),sort_order:'ASCEND',sort_target:'MOD'})
+      insist(list.kvs?.some(x=>x.key===self),'调度凭据已过期')
+      if(list.kvs[0].key===self)return release
+      if(onWait&&performance.now()-last>=150){
+        last=performance.now()
+        await onWait()
+      }
+      await new Promise(done=>setTimeout(done,45))
+    }
+    throw Error('排队超时，请核对原单')
+  }catch(e){await release();throw e}
+}
+const value=v=>v?.response_range?.kvs?.[0]?.value
+export function segment(delta,seq,prev,digest,ddl){
+  const meta=gzipSync(Buffer.from(JSON.stringify({rows:delta.rows,ddl})))
+  const blocks=[],parts=[]
+  const id=randomUUID()
+  let bytes=0
+  for(const p of [...delta.parts,{shard:'meta',bytes:meta,items:0}]){
+    const n=Math.ceil(p.bytes.length/limit)
+    parts.push({shard:p.shard,n,len:p.bytes.length,hash:hash(p.bytes),items:p.items})
+    for(let i=0;i<n;i++)blocks.push([path(id,p.shard,i),p.bytes.subarray(i*limit,(i+1)*limit)])
+    bytes+=p.bytes.length
+  }
+  return {entry:{id,seq,prev,digest,bytes,parts},blocks}
+}
+export function unpack(entry,blocks){
+  const parts=[]
+  let data
+  for(const p of entry.parts){
+    const bytes=Buffer.concat(Array.from({length:p.n},(_,i)=>{
+      const b=blocks.get(path(entry.id,p.shard,i))
+      insist(b,'缺少增量块');return b
+    }))
+    insist(bytes.length===p.len&&hash(bytes)===p.hash,'分片校验失败')
+    if(p.shard==='meta')data=JSON.parse(gunzipSync(bytes,{maxOutputLength:256*1024*1024}))
+    else parts.push({shard:p.shard,bytes})
+  }
+  insist(data&&Array.isArray(data.rows),'提交清单不完整')
+  return {...data,parts}
+}
+async function batch(keys){
+  const result=[]
+  for(let n=0;n<keys.length;n+=8){
+    const r=await rpc('kv/txn',{success:keys.slice(n,n+8).map(read)},12000)
+    insist(r.succeeded&&r.responses?.length===Math.min(8,keys.length-n),'读取增量失败')
+    for(const x of r.responses){
+      const v=value(x)
+      insist(v,'增量尚未就绪')
+      result.push(Buffer.from(v,'base64'))
+    }
+  }
+  return result
+}
+export async function readSegment(seq){
+  const [header]=await batch([key(seq)])
+  const entry=JSON.parse(header)
+  insist(entry.seq===seq,'增量序号不一致')
+  const names=entry.parts.flatMap(x=>Array.from({length:x.n},(_,i)=>path(entry.id,x.shard,i)))
+  const data=await batch(names)
+  return {entry,...unpack(entry,new Map(names.map((k,i)=>[k,data[i]])))}
+}
+// Large transactions stage immutable, uniquely named blocks first. Only a
+// single majority CAS can publish their manifest, version and complete head.
+export async function publishSegment(base,next,{entry,blocks}){
+  const extra=[put(key(entry.seq),JSON.stringify(entry))]
+  const staged=entry.bytes>3*1024*1024||blocks.length>96
+  if(!staged)for(const b of blocks)extra.push(put(...b))
+  try{
+    if(staged)for(let i=0;i<blocks.length;i+=8){
+      const r=await rpc('kv/txn',{compare:[compareHead(base)],success:blocks.slice(i,i+8).map(b=>put(...b))},20000)
+      insist(r.header?.revision,'暂存结果未确认')
+      if(!r.succeeded)throw new VersionConflict()
+    }
+    return await publish(base,next,null,extra)
+  }catch(e){
+    if(staged&&e instanceof VersionConflict){
+      for(let i=0;i<blocks.length;i+=48)await rpc('kv/txn',{success:blocks.slice(i,i+48).map(([k])=>({request_delete_range:{key:code(k)}}))}).catch(()=>{})
+    }
+    throw e
+  }
+}
+function manifest(base,packet,now,id){
+  const {entry}=packet
+  const f=base.feed
+  const shards=(f?.shards||Array.from({length:count},()=>({bytes:0,items:0}))).map(x=>({...x}))
+  for(const part of entry.parts)if(part.shard!=='meta'){
+    const s=shards[part.shard]
+    s.bytes+=part.len;s.items+=part.items
+  }
+  return {start:f?.start||entry.seq,base:f?.base||entry.prev,shards,bytes:(f?.bytes||0)+entry.bytes,
+    recent:entry.bytes,changed:entry.parts.length-1,blocks:packet.blocks.length,rows:packet.entry.parts.reduce((v,x)=>v+x.items,0),
+    digest:entry.digest,last:id,at:now}
+}
+export class Meter{
+  constructor(){
+    this.events=[];this.sent=0;this.received=0;this.applied=0;this.delay=0;this.pending=0;this.peak=0
+    this.since=Date.now();this.batches=0;this.joined=0
+  }
+  request(start,write,failed){
+    this.events.push({at:Date.now(),ms:Math.round(performance.now()-start),write,failed})
+    this.trim()
+  }
+  trim(){const from=Date.now()-60000;while(this.events.length&&this.events[0].at<from)this.events.shift()}
+  summary(pending){
+    this.trim()
+    const span=Math.max(1,Math.min(60,(Date.now()-this.since)/1000))
+    const rate=k=>Math.round(k/span*100)/100
+    const stats=items=>{
+      const sorted=items.map(x=>x.ms).sort((a,b)=>a-b)
+      return {n:items.length,rps:rate(items.length),p95:sorted[Math.ceil(.95*items.length)-1]||0}
+    }
+    return {read:stats(this.events.filter(x=>!x.write&&!x.failed)),write:stats(this.events.filter(x=>x.write&&!x.failed)),
+      failures:this.events.filter(x=>x.failed).length,sent:this.sent,received:this.received,delay:this.delay,applied:this.applied,
+      pending,peak:this.peak,batches:this.batches,joined:this.joined}
+  }
+}
+export class Feed{
+  constructor(local,work,id){
+    this.file=local;this.work=work;this.id=id;this.cursor=local+'.cursor'
+    this.seq=0;this.meter=new Meter()
+  }
+  save(seq){
+    this.seq=seq
+    const tmp=this.cursor+'.next'
+    writeFileSync(tmp,JSON.stringify({seq,digest:this.replica.digest}),{mode:0o600,flush:true})
+    renameSync(tmp,this.cursor)
+  }
+  load(h){
+    if(this.replica)return
+    if(existsSync(this.file)&&existsSync(this.cursor)){
+      try{
+        const c=JSON.parse(readFileSync(this.cursor))
+        if(c.seq>=h.feed.start-1&&c.seq<=h.seq){
+          const cached=new Replica(this.file)
+          if(cached.digest===c.digest){this.replica=cached;this.seq=c.seq;return}
+          cached.close()
+        }
+      }catch{}
+    }
+    this.seq=h.feed.start-1
+  }
+  // On upgrade, the last 6.7 replica is the base. It is never rewritten to
+  // the network; a blank replacement node can still read the old seed once.
+  adopt(seq){
+    this.replica=new Replica(this.file)
+    this.save(seq)
+  }
+  create(ddl){
+    const tmp=this.file+'.init'
+    if(existsSync(tmp))unlinkSync(tmp)
+    empty(tmp,ddl)
+    renameSync(tmp,this.file)
+    this.replica=new Replica(this.file)
+  }
+  connect(){
+    if(!this.replica){
+      const db=new DatabaseSync(this.work,{readOnly:true})
+      try{this.create(schema(db))}finally{db.close()}
+    }
+    this.replica.connect(this.work)
+  }
+  async pull(h,seed){
+    if(!h?.feed)return
+    this.load(h)
+    if(!this.replica&&this.seq){
+      await seed()
+      this.adopt(this.seq)
+    }
+    insist(this.seq<=h.seq,'拒绝回退本地副本')
+    for(let n=this.seq+1;n<=h.seq;n++){
+      const {entry,ddl,rows,parts}=await readSegment(n)
+      if(!this.replica&&n===1&&ddl)this.create(ddl)
+      const r=this.replica
+      insist(r?.digest===entry.prev,'缺失前置版本，拒绝增量应用')
+      const edits=r.decode(rows,parts),stage=r.stage(edits)
+      insist(stage.digest===entry.digest,'增量应用后的摘要不一致')
+      r.apply(edits,stage,true)
+      this.save(n)
+      this.meter.received+=entry.bytes
+      this.meter.applied++
+    }
+    insist(this.replica.digest===h.feed.digest&&h.hash===h.feed.digest,'同步结果与多数派不符')
+  }
+  async commit(base,reason,action,dirty){
+    const r=this.replica
+    if(base.seq)insist(base.seq===this.seq&&(!base.feed||base.hash===r.digest),'本地版本已变化')
+    if(!r.dirty())return null
+    const edits=r.capture(await dirty())
+    if(!edits.length)return null
+    const stage=r.stage(edits)
+    const seq=base.seq+1,at=Date.now()
+    const packet=segment(r.encode(edits),seq,r.digest,stage.digest,seq===1?r.ddl:undefined)
+    const orders=r.work.prepare("SELECT sum(json_array_length(body,'$.orders')) n FROM books").get().n
+    const next={...base,seq,at,orders,reason,hash:stage.digest,feed:manifest(base,packet,at,this.id),bytes:packet.entry.bytes}
+    if(action)next.writes=committed(base,this.id,action,seq,at)
+    let confirmed
+    try{confirmed=await publishSegment(base,next,packet)}
+    catch(e){
+      if(e instanceof VersionConflict){
+        if(edits.some(x=>x.t==='staff_audit')){
+          // The candidate may include append-only audit rows. Never issue a
+          // DELETE against the immutable log, even in a private scratch file.
+          // This recovery only reads the local confirmed disk, no RPC.
+          await refreshWorker(this.file,this.work)
+          r.seen=r.version.get().data_version
+        }else r.rollback(edits)
+      }
+      throw e
+    }
+    r.apply(edits,stage,false)
+    this.save(seq)
+    this.meter.sent+=packet.entry.bytes
+    return confirmed
+  }
+  reset(){
+    this.replica?.close();this.replica=null;this.seq=0
+  }
+}

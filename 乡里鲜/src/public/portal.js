@@ -3,6 +3,23 @@ const $=s=>document.querySelector(s)
 const app=$('#app'),panel=$('#panel')
 const book=/^\/(demo|live)\d*$/.test(location.pathname)?location.pathname.slice(1):'demo'
 const mode=book.startsWith('live')?'live':'demo'
+const regional=['31187','31188','32187','32188'].includes(location.port)
+const cities={a:'成都',b:'上海',c:'深圳'}
+const zones=new Map()
+let lastEdge=''
+function routing(){
+  if(!regional)return ''
+  const pick=sessionStorage.xlxZone
+  return '<div class="wrap" style="display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px">模拟位置<select data-zone aria-label="模拟位置" style="width:auto;padding:4px 8px"><option value="">自动</option>'+
+    Object.entries(cities).map(([k,v])=>'<option value="'+k+'" '+(k===pick?'selected':'')+'>'+v+'</option>').join('')+
+    '</select><span data-site style="margin-left:auto">'+lastEdge+'</span></div>'
+}
+if(regional)document.addEventListener('change',e=>{
+  if(!e.target.matches('[data-zone]'))return
+  sessionStorage.xlxZone=e.target.value
+  const text=document.querySelector('[data-site]')
+  if(text)text.textContent='下次请求自动调度'
+})
 let companies=[]
 function companyMenu(){
   if(!companies.length||companies.length===1&&companies[0].name==='乡里鲜')return ''
@@ -29,7 +46,7 @@ const iconButton=(act,i,title,cls='')=>btn(act,I(i,20),'square '+cls,`aria-label
 const brand=(title='',actions='')=>`<header><div class="wrap line">
   <div class="logo"><img src="/logo.svg" alt="">乡里鲜${title?`<span>${title}</span>`:''}</div>
   <div class="tools">${title==='本机入口'?'':`<small class="edition ${mode}">${mode==='demo'?'演示':'正式'}</small>`}${actions}</div>
-</div>${title==='本机入口'?'':companyMenu()}</header>`
+</div>${title==='本机入口'?'':companyMenu()+routing()}</header>`
 const blank=(icon,title,text='',extra='')=>`<div class="empty">${I(icon,38)}<h3>${h(title)}</h3><p>${h(text)}</p>${extra}</div>`
 let timeout
 function toast(txt){
@@ -58,8 +75,18 @@ async function run(fn){
   try{await fn()}catch(e){warn(e)}finally{busy=false}
 }
 async function api(op,p={}){
-  const r=await fetch('/api/'+book,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...p,op}),signal:AbortSignal.timeout(12000)})
+  const zone=regional&&(sessionStorage.xlxZone||zones.get(p.store||p.point))
+  const headers={'Content-Type':'application/json'}
+  if(zone&&Object.hasOwn(cities,zone))headers['X-XLX-Zone']=zone
+  const r=await fetch('/api/'+book,{method:'POST',headers,body:JSON.stringify({...p,op}),signal:AbortSignal.timeout(regional&&op==='submit'?34000:12000)})
   const result=await r.json()
+  if(regional){
+    for(const point of result.stores||[])if(point.zone)zones.set(point.id,point.zone)
+    const site=r.headers.get('x-xlx-site')
+    if(Object.hasOwn(cities,site))lastEdge='最近接入 · '+cities[site]
+    const text=document.querySelector('[data-site]')
+    if(text)text.textContent=lastEdge
+  }
   if(!r.ok)throw Object.assign(Error(result.error||'请刷新后重试'),{status:r.status})
   return result
 }

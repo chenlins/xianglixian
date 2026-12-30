@@ -1,0 +1,119 @@
+x-node: &node
+  image: ${COMPOSE_PROJECT_NAME}-node:6.3
+  build:
+    context: .
+    dockerfile: deploy/mesh/Dockerfile
+    target: node
+  init: true
+  restart: unless-stopped
+  networks: [ring]
+  stop_grace_period: 12s
+  healthcheck:
+    test: ["CMD","node","-e","fetch('http://127.0.0.1:8100/_mesh-ready').then(r=>{if(!r.ok)process.exit(1)})"]
+    interval: 8s
+    timeout: 4s
+    retries: 3
+    start_period: 10s
+x-gateway: &gateway
+  image: ${COMPOSE_PROJECT_NAME}-gateway:6.3
+  build:
+    context: .
+    dockerfile: deploy/mesh/Dockerfile
+    target: gateway
+  restart: unless-stopped
+  init: true
+  cap_drop: [ALL]
+  cap_add: [NET_ADMIN, NET_RAW]
+  networks:
+    ring: {}
+    front:
+      interface_name: vip0
+  depends_on:
+    edge:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD","node","-e","fetch('http://127.0.0.1:8199/health').then(r=>{if(!r.ok)process.exit(1)})"]
+    interval: 5s
+    timeout: 3s
+    retries: 2
+    start_period: 12s
+x-gate-env: &gate-env
+  XLX_MESH_KEY: ${XLX_MESH_KEY:?local mesh key required}
+  XLX_VIP: ${XLX_FRONT:-10.203.63}.100
+services:
+  xlxa:
+    <<: *node
+    environment:
+      XLX_MEMBER: a
+      XLX_VIP: ${XLX_FRONT:-10.203.63}.100
+      XLX_MESH_PUBLIC: ${XLX_PORT_0:-27186}
+      XLX_MESH_KEY: ${XLX_MESH_KEY:?local mesh key required}
+    volumes: [a_state:/state]
+    networks: [ring, watch_a]
+    ports: ["127.0.0.1:${XLX_PORT_5:-27191}:8104"]
+  xlxb:
+    <<: *node
+    environment:
+      XLX_MEMBER: b
+      XLX_VIP: ${XLX_FRONT:-10.203.63}.100
+      XLX_MESH_PUBLIC: ${XLX_PORT_0:-27186}
+      XLX_MESH_KEY: ${XLX_MESH_KEY:?local mesh key required}
+    volumes: [b_state:/state]
+    networks: [ring, watch_b]
+    ports: ["127.0.0.1:${XLX_PORT_6:-27192}:8104"]
+  xlxc:
+    <<: *node
+    environment:
+      XLX_MEMBER: c
+      XLX_VIP: ${XLX_FRONT:-10.203.63}.100
+      XLX_MESH_PUBLIC: ${XLX_PORT_0:-27186}
+      XLX_MESH_KEY: ${XLX_MESH_KEY:?local mesh key required}
+    volumes: [c_state:/state]
+    networks: [ring, watch_c]
+    ports: ["127.0.0.1:${XLX_PORT_7:-27193}:8104"]
+  # Docker Desktop reserves the host ports and destination IP here.
+  # This namespace owns no VIP after startup and runs no listener or proxy.
+  edge:
+    image: node:24-alpine
+    restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN]
+    networks:
+      front:
+        ipv4_address: ${XLX_FRONT:-10.203.63}.100
+    command: ["sh","-ec","ip addr del ${XLX_FRONT:-10.203.63}.100/24 dev eth0; exec sleep infinity"]
+    healthcheck:
+      test: ["CMD-SHELL","! ip -4 addr show dev eth0 | grep -q 'inet '"]
+      interval: 2s
+      timeout: 1s
+      retries: 5
+    ports:
+      - "127.0.0.1:${XLX_PORT_0:-27186}:8100"
+      - "127.0.0.1:${XLX_PORT_1:-27187}:8101"
+      - "127.0.0.1:${XLX_PORT_2:-27188}:8102"
+      - "127.0.0.1:${XLX_PORT_3:-27189}:8103"
+      - "127.0.0.1:${XLX_PORT_4:-27190}:8104"
+  g1:
+    <<: *gateway
+    environment:
+      <<: *gate-env
+      XLX_GATEWAY: g1
+  g2:
+    <<: *gateway
+    environment:
+      <<: *gate-env
+      XLX_GATEWAY: g2
+networks:
+  watch_a: {}
+  watch_b: {}
+  watch_c: {}
+  ring:
+    internal: true
+  front:
+    ipam:
+      config:
+        - subnet: ${XLX_FRONT:-10.203.63}.0/24
+volumes:
+  a_state: {}
+  b_state: {}
+  c_state: {}

@@ -190,5 +190,5 @@ export function support(sql){
       }
     }
   }
-  return {rows,create,action,decorate,blocked,guard,onChange,restore,options,invalidate:book=>cache.delete(book)}
+  return {rows,create,action,decorate,blocked,guard,onChange,restore,options,invalidate:book=>book===undefined?cache.clear():cache.delete(book)}
 }

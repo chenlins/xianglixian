@@ -1,0 +1,97 @@
+{
+  admin off
+  auto_https off
+  log {
+    level ERROR
+  }
+}
+:8100 {
+  header X-XLX-Gateway "{$XLX_GATEWAY}"
+  respond /_gate-live "ok" 200
+  reverse_proxy xlxa:8100 xlxb:8100 xlxc:8100 {
+    lb_policy round_robin
+    health_uri /_mesh-ready
+    health_interval 1s
+    health_timeout 800ms
+    fail_duration 2s
+    max_fails 1
+    lb_try_duration 3s
+    lb_try_interval 200ms
+    transport http {
+      dial_timeout 600ms
+      response_header_timeout 30s
+    }
+  }
+}
+:8101 {
+  header X-XLX-Gateway "{$XLX_GATEWAY}"
+  respond /_gate-live "ok" 200
+  reverse_proxy xlxa:8101 xlxb:8101 xlxc:8101 {
+    lb_policy round_robin
+    health_uri /_mesh-ready
+    health_interval 1s
+    health_timeout 800ms
+    fail_duration 2s
+    max_fails 1
+    lb_try_duration 3s
+    lb_try_interval 200ms
+    transport http {
+      dial_timeout 600ms
+      response_header_timeout 30s
+    }
+  }
+}
+:8102 {
+  header X-XLX-Gateway "{$XLX_GATEWAY}"
+  respond /_gate-live "ok" 200
+  reverse_proxy xlxa:8102 xlxb:8102 xlxc:8102 {
+    lb_policy round_robin
+    health_uri /_mesh-ready
+    health_interval 1s
+    health_timeout 800ms
+    fail_duration 2s
+    max_fails 1
+    lb_try_duration 3s
+    lb_try_interval 200ms
+    transport http {
+      dial_timeout 600ms
+      response_header_timeout 30s
+    }
+  }
+}
+:8103 {
+  header X-XLX-Gateway "{$XLX_GATEWAY}"
+  respond /_gate-live "ok" 200
+  reverse_proxy xlxa:8103 xlxb:8103 xlxc:8103 {
+    lb_policy round_robin
+    health_uri /_mesh-ready
+    health_interval 1s
+    health_timeout 800ms
+    fail_duration 2s
+    max_fails 1
+    lb_try_duration 3s
+    lb_try_interval 200ms
+    transport http {
+      dial_timeout 600ms
+      response_header_timeout 30s
+    }
+  }
+}
+:8104 {
+  header X-XLX-Gateway "{$XLX_GATEWAY}"
+  respond /_gate-live "ok" 200
+  reverse_proxy xlxa:8104 xlxb:8104 xlxc:8104 {
+    lb_policy round_robin
+    health_uri /_mesh-ready
+    health_interval 1s
+    health_timeout 800ms
+    fail_duration 2s
+    max_fails 1
+    lb_try_duration 3s
+    lb_try_interval 200ms
+    transport http {
+      dial_timeout 600ms
+      response_header_timeout 30s
+    }
+  }
+}
