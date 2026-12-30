@@ -12,7 +12,9 @@ import {safeDir,inspect,insist} from './archive.mjs'
 import {audit,verify} from './ha-copy.mjs'
 import {primary,halt} from './ha-lab.mjs'
 import {committed,describe,localTransaction,refreshWorker,VersionConflict} from './mesh-write.mjs'
-import {Feed,admission} from './mesh-feed.mjs'
+import {ColdStore} from './mesh-archive.mjs'
+import {bookStats} from './book-rows.mjs'
+import {Feed,admission,unpack,readSegment} from './mesh-feed.mjs'
 import {rpc,memberState,recordRace,head,publish,snapshot,beat,report,gatewayClaim,startMember,members} from './mesh-consensus.mjs'
 
 const id=process.env.XLX_MEMBER,token=process.env.XLX_MESH_KEY
@@ -22,6 +24,7 @@ const local=join(root,'replica.sqlite'),incoming=join(root,'incoming.sqlite')
 const hostMode=process.env.XLX_HOST_MODE==='1'
 const regional=hostMode&&process.env.XLX_REGION==='1'
 const feed=regional?new Feed(local,work,id):null
+if(feed)feed.cold=new ColdStore(root,id,token,readSegment,unpack)
 // In host network mode /proc/stat describes the local VM. Sample off the request path.
 function cpuTimes(){
   let total=0,idle=0
@@ -115,6 +118,9 @@ async function startWorker(h){
   }
   child=await primary(id.toUpperCase(),folder,18086,probe,false,true)
   feed?.connect()
+  // Pre-copying all regional databases at once can exhaust a shared host.
+  // Explicit opt-in for machines with a separate disk budget per replica.
+  if(process.env.XLX_PRIME_CHECKPOINT==='on'&&feed&&h?.feed?.rowStore)await feed.cold.prime(local,h.seq,h.hash)
   initialized=true
   workerHash=h?.hash||''
   dirty=false
@@ -175,13 +181,19 @@ async function lead(h,s){
   log('取得任期 '+term+'，从序号 '+claimed.seq+' 恢复')
   return claimed
 }
+async function convertRows(h){
+  const r=await fetch('http://127.0.0.1:'+child.port+'/_ha-rows',{method:'POST',headers:{'x-xlx-lab':child.secret},signal:AbortSignal.timeout(45000)})
+  insist(r.ok&&(await r.json()).ok,'行存储迁移失败')
+  return writeBack(h,'行存储迁移')
+}
 async function localClock(){
   const r=await fetch('http://127.0.0.1:'+child.port+'/_ha-clock',{method:'POST',headers:{'x-xlx-lab':child.secret},signal:AbortSignal.timeout(4500)})
   insist(r.ok&&(await r.json()).ok,'后台任务异常')
 }
 async function reconcile(){
-  let h=await pull(await head())
-  const s=await memberState()
+  const h0=await head().catch(e=>{e.observeOnly=true;throw e})
+  let h=await pull(h0)
+  const s=await memberState().catch(e=>{e.observeOnly=true;throw e})
   insist(s.leader&&s.leader!=='0','尚未选主')
   if(regional){
     // The Raft leader bootstraps the first database and runs periodic jobs.
@@ -192,8 +204,13 @@ async function reconcile(){
       if(!h?.seq){
         insist(coordinator&&h,'等待数据库初始化')
         await startWorker(h)
-        h=await writeBack(h,'初始账本')
+        h=await convertRows(h)
       }else await prepareLocal(h)
+      if(!h.feed?.rowStore){
+        if(!coordinator){serving=false;return}
+        h=await convertRows(h)
+        insist(h.feed?.rowStore,'等待账本转换')
+      }
       if(coordinator&&Date.now()-lastClock>2100){
         await localClock()
         h=await writeBack(h,'后台任务')
@@ -205,6 +222,7 @@ async function reconcile(){
       insist(h?.seq,'等待同步')
       await prepareLocal(h)
     }
+    insist(h.feed?.rowStore,'等待行存储确认')
     serving=true
   }else if(s.leader===s.header.member_id){
     if(!matches(h,s))h=await lead(h,s)
@@ -225,13 +243,15 @@ async function reconcile(){
   }
   insist(h?.seq&&child&&!child.dead,'等待首次同步')
   current=h
-  await heartbeat(h,s)
+  await heartbeat(h,s).catch(e=>{e.observeOnly=true;throw e})
+  if(regional)void feed.cold.cycle(feed,h,s.leader===s.header.member_id)
   fault='';failures=0
 }
 let lastBeat=0,pulsing=false
 async function heartbeat(h,s){
   const at=Date.now(),worker=child
   await beat({id,at,machine:machine(),seq:h.seq,hash:h.hash.slice(0,12),epoch:h.epoch,localTerm:String(s.raftTerm),serving,worker:worker.child.pid,
+    storage:feed?.replica?bookStats(feed.replica.db):undefined,cold:feed?.cold.sizes(),inUse:Number(s.dbSizeInUse||0),
     performance:feed?.meter.summary(pending),readCount,rejectedCount,supervisor:process.pid,index:s.raftAppliedIndex,bytes:Number(s.dbSize||0),uptime:Math.floor(process.uptime())})
   if(child===worker&&!dirty&&!closing)okAt=lastBeat=Date.now()
 }
@@ -247,6 +267,14 @@ async function pulse(){
   }catch{}finally{pulsing=false}
 }
 function protect(e){
+  // Fail closed on lost quorum, but do not destroy an unchanged verified
+  // replica on an observation error. Reconcile before accepting more work.
+  if(regional&&e.observeOnly&&!dirty&&!child?.dead){
+    serving=false;okAt=0
+    fault=String(e.message).slice(0,125)
+    log('暂停交易，等待多数派复核 '+fault)
+    return
+  }
   okAt=0;serving=false;dirty=true
   if(feed){feed.reset();copyHash=workerHash=''}
   const reason=String(e.message||'暂时不可用').slice(0,125)
@@ -265,9 +293,19 @@ function reply(res,status,data){
   res.writeHead(status,{'cache-control':'no-store','content-type':'application/json; charset=utf-8'})
   res.end(JSON.stringify(data))
 }
+import {pipeline} from 'node:stream/promises'
 function send(hostname,port,path,method,headers,body){
   return new Promise((resolve,reject)=>{
     const q=http.request({hostname,port,path,method,headers,agent:false},r=>{
+      if(r.headers['x-book-revision']){
+        const out={...r.headers}
+        for(const k of ['transfer-encoding','connection','keep-alive'])delete out[k]
+        // The body stays paused until the local transaction has been confirmed.
+        r.on('error',()=>{})
+        r.setTimeout(120000,()=>r.destroy())
+        resolve({status:r.statusCode,headers:out,stream:r})
+        return
+      }
       const parts=[]
       r.on('data',x=>parts.push(x))
       r.once('error',reject)
@@ -279,7 +317,7 @@ function send(hostname,port,path,method,headers,body){
       })
     })
     q.on('error',reject)
-    q.setTimeout(18000,()=>q.destroy(Error('请求超时')))
+    q.setTimeout(/^\/(?:panel|companies|export|care|daily|forecast|advisor)\//.test(path)||path.startsWith('/companies?')?310000:18000,()=>q.destroy(Error('请求超时')))
     q.end(body)
   })
 }
@@ -300,7 +338,7 @@ function enqueue(action,args){
   if(pending>=72)throw Error('排队已满')
   const p=new Promise((resolve,reject)=>{
     const j={action,args,resolve,reject}
-    if(bundle&&waiting?.action===action&&waiting.jobs.length<8){waiting.jobs.push(j);return}
+    if(bundle&&waiting?.action===action&&waiting.jobs.length<(action==='创建订单'?16:8)){waiting.jobs.push(j);return}
     const batch={action,jobs:[j]}
     waiting=bundle?batch:null
     sequence(async()=>{
@@ -311,7 +349,7 @@ function enqueue(action,args){
           if(!dirty&&serving){
             try{
               // Consume other sites' deltas while waiting for our turn.
-              current=await pull(await head())
+              current=await pull(await head().catch(e=>{e.observeOnly=true;throw e}))
               okAt=Date.now()
             }catch(e){protect(e);throw e}
           }
@@ -332,8 +370,10 @@ function enqueue(action,args){
 }
 async function runBatch(jobs){
       const action=jobs[0].action
+      let pending=[]
+      const discard=()=>{for(const r of pending)r.stream?.destroy();pending=[]}
       try{
-        insist(locallyReady()&&!dirty&&serving,'本机正在追平')
+        if(!(locallyReady()&&!dirty&&serving))throw Object.assign(Error('本机正在追平'),{observeOnly:true})
         const result=await localTransaction({
           load:async()=>{
             const base=await pull(await head())
@@ -345,11 +385,12 @@ async function runBatch(jobs){
           execute:async()=>{
             const rows=[]
             // Each request sees reservations made by earlier requests here.
+            pending=rows
             for(const j of jobs)rows.push(await worker(...j.args))
             return {rows,status:Math.max(...rows.map(r=>r.status))}
           },
           commit:base=>writeBack(base,action,action),
-          discard:()=>{},
+          discard,
           retry:process.env.XLX_REGION==='1'&&!process.env.XLX_PAY_FILE,
           record:async event=>{
             const row={...event,action,at:Date.now()}
@@ -371,7 +412,7 @@ async function runBatch(jobs){
           'x-xlx-commit':String(next.seq),'x-xlx-batch':String(jobs.length),'x-xlx-mode':written&&row.status<400?'write':'read','x-xlx-conflicts':String(retries)})
         }
         return response.rows
-      }catch(e){protect(e);throw e}
+      }catch(e){discard();protect(e);throw e}
 
 }
 async function handle(i,req,res){
@@ -388,6 +429,7 @@ async function handle(i,req,res){
   if(regional&&i===0&&url==='/_site-load'&&method==='GET')return reply(res,locallyReady()?200:503,{id,cpu,pending})
   if(url==='/_mesh-ready'&&method==='GET')return reply(res,i===4||locallyReady()?200:503,{id})
   if(i===4){
+    if(regional&&feed.cold.serve(req,res))return
     if(headers['x-xlx-observer']!==token||url!=='/status'||method!=='GET')return reply(res,403,{error:'仅允许本机店主读取'})
     try{
       const s=await report()
@@ -445,6 +487,10 @@ async function handle(i,req,res){
   }
   out.headers['x-xlx-node']=id
   res.writeHead(out.status,out.headers)
+  if(out.stream){
+    if(res.destroyed){out.stream.destroy();return}
+    return pipeline(out.stream,res)
+  }
   res.end(out.body)
 }
 const servers=[]

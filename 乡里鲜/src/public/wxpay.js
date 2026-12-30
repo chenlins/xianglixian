@@ -1,6 +1,6 @@
 import {post} from './session.js'
 import {dateStr,shift} from './domain.js'
-export const online=(b,id)=>!!b.funds?.events?.some(e=>e.key==='sale:'+(b.orders.find(o=>o.id===id)?.family?.bill||id)&&e.method==='微信'&&/^P[0-9a-f]{28}$/.test(e.ref))
+export const online=(b,id)=>b.paidOnline?.includes('sale:'+(b.orders.find(o=>o.id===id)?.family?.bill||id))||!!b.funds?.events?.some(e=>e.key==='sale:'+(b.orders.find(o=>o.id===id)?.family?.bill||id)&&e.method==='微信'&&/^P[0-9a-f]{28}$/.test(e.ref))
 const labels={posted:'已入账',wait:'待支付',pending:'退款处理中',queued:'待提交退款',closed:'已关闭',review:'异常待查',reverse:'正在冲退',reversed:'已冲退'}
 const title=t=>t.kind==='pay'?(t.parent?'称重补款':'收款'):'退款'
 const time=t=>new Date(Date.parse(t)+28800000).toISOString().slice(0,19).replace('T',' ')

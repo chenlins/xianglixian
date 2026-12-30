@@ -24,7 +24,7 @@ function reports(sql,view,now=()=>new Date(),prediction){
     ON CONFLICT(book,day) DO UPDATE SET rev=excluded.rev,generated=excluded.generated,origin=excluded.origin,body=excluded.body`)
   const validBook=b=>check(/^(demo|live)\d*$/.test(b),'账本无效')
   function generate(book,day,origin,time){
-    const {rev,db}=view(book)
+    const {rev,db}=view(book,day)
     const latest=day===dateStr(time)?prediction?.(book):null
     const body=JSON.stringify(analyze(db,day,latest))
     save.run(book,day,rev,time.toISOString(),origin,body)

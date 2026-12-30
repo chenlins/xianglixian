@@ -55,7 +55,16 @@ export function restoreEarnings(o,raw,total){
   check(x.net===t.net&&value(x)===t.fee,'门店计费与订单不一致')
 }
 const priority=(a,b)=>a.due.localeCompare(b.due)||a.id-b.id
-export function storeLedger(db,total,store=0,day=today()){
+export function settlementLine(o,total,applied){
+    const history=trail(o,total)
+    if(!history.length)return null
+    const x=history.at(-1),first=history[0],fee=value(x),paid=applied.get(o.id)||0
+    const remaining=fee-paid,due=dueDate(first.day,o.storeTerm)
+    const r={id:o.id,no:number(o),status:o.status,day:first.day,term:termLabel(o.storeTerm),due,rate:o.rate,piece:o.piece,
+      net:x.net,commission:x.commission,pickup:x.pickup,fee,paid,remaining,history,legacy:!!first.legacy}
+    return r
+}
+export function storeLedger(db,total,store=0,day=today(),summaryOnly=false,visit){
   const map=new Map(),to=new Date(Date.parse(day)+3*86400000).toISOString().slice(0,10)
   for(const s of db.stores)if(!store||store===s.id){
     const p=policy(db,s,day)
@@ -66,7 +75,7 @@ export function storeLedger(db,total,store=0,day=today()){
   for(const b of db.storeBills||[]){
     const account=map.get(b.store)
     if(!account)continue
-    account.bills.push(b)
+    if(!summaryOnly)account.bills.push(b)
     account.paid+=b.cash
     account.offset+=b.credit
     for(const l of b.lines)applied.set(l.id,(applied.get(l.id)||0)+l.amount)
@@ -75,13 +84,12 @@ export function storeLedger(db,total,store=0,day=today()){
     const a=map.get(o.store)
     if(!a)continue
     if(['paid','packed'].includes(o.status))a.estimate+=total(o).fee
-    const history=trail(o,total)
-    if(!history.length)continue
-    const x=history.at(-1),first=history[0],fee=value(x),paid=applied.get(o.id)||0
-    const remaining=fee-paid,due=dueDate(first.day,o.storeTerm)
-    const r={id:o.id,no:number(o),status:o.status,day:first.day,term:termLabel(o.storeTerm),due,rate:o.rate,piece:o.piece,
-      net:x.net,commission:x.commission,pickup:x.pickup,fee,paid,remaining,history,legacy:!!first.legacy}
-    a.rows.push(r)
+    const r=settlementLine(o,total,applied)
+    if(!r)continue
+    const {due,remaining}=r,x=r.history.at(-1)
+    if(visit)visit(a,r)
+    if(!summaryOnly)a.rows.push(r)
+    else if(remaining>0&&(!a.next||r.due<a.next))a.next=r.due
     a.commission+=x.commission;a.pickup+=x.pickup
     if(remaining>0){
       a.due+=remaining
@@ -90,7 +98,7 @@ export function storeLedger(db,total,store=0,day=today()){
   }
   for(const a of map.values()){
     a.rows.sort(priority)
-    a.next=a.rows.find(r=>r.remaining>0)?.due||''
+    a.next=a.next||a.rows.find(r=>r.remaining>0)?.due||''
     a.netDue=Math.max(0,a.due-a.credit)
     a.urgent=Math.max(0,a.now+a.late-a.credit)
     check(a.commission+a.pickup-a.paid===a.due-a.credit,'门店费用和结算流水不一致')
@@ -125,10 +133,11 @@ export function planStore(account,items,amount){
   }
   return {credit,cash:amount-credit,lines}
 }
-export function settleStore(db,a,total){
+export function settleStore(db,a,total,selected){
   const store=a.store,date=today()
   check(a.date===date&&Number.isSafeInteger(store)&&store>0,'请选择门店，跨日请刷新后重新结算')
-  const account=storeLedger(db,total,store)[0]
+  const account=selected||storeLedger(db,total,store)[0]
+  check(account?.id===store,'门店结算范围已变化')
   const {credit,cash,lines}=planStore(account,a.items,a.amount)
   check(a.cash===cash&&a.credit===credit,'实付或应扣回已变化，请刷新重试')
   const method=cash?a.method:'售后抵扣',ref=cash?text(a.ref,60):'',note=text(a.note)
@@ -174,8 +183,8 @@ export function readStoreBills(input,db,ids,total){
   storeLedger(db,total)
 }
 // 只返回本店计费与对账字段。内部备注、凭证和客户资料不出后台。
-export function storeStatement(db,total,id){
-  const a=storeLedger(db,total,id)[0]
+export function storeStatement(db,total,id,selected){
+  const a=selected||storeLedger(db,total,id)[0]
   check(a&&a.id===id,'门店不存在')
   const {name,term,rate,piece,commission,pickup,paid,due,credit,netDue,late,now,soon,urgent}=a
   const index=new Map(a.rows.map(r=>[r.id,r.no]))

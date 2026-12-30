@@ -39,27 +39,33 @@ function forecast(values,whole=true){
     method:idx?'近七日均值':'相似日模型',error:round(mean(errors[idx])),checks:errors[idx].length}
 }
 function aftercare(db,date,next){
-  const rows=serviceRows(db.orders).filter(({c})=>c.date<=date)
-  const pending=rows.filter(({c})=>!c.closed?c.state==='pending':c.closed>date)
-  const due=pending.filter(({c})=>c.due&&c.due<=next)
   const reserve=new Map()
-  for(const {c,o} of due){
-    const lines=c.targets?outbound(o,c):[c.target||{kind:o.lines[c.index].kind,qty:c.qty}]
-    for(const l of lines)reserve.set(l.kind,round((reserve.get(l.kind)||0)+l.qty))
+  const summary={customers:0,stores:0,resolved:0,waiting:0,held:0,pending:0,due:0,unscheduled:0,processed:0,damage:0,resend:0,exchange:0,mixed:0}
+  for(const {c,o} of db.serviceHistory||serviceRows(db.orders)){
+    if(c.date>date)continue
+    if(!c.closed?c.state==='pending':c.closed>date){
+      summary.pending++
+      if(!c.due)summary.unscheduled++
+      if(c.due&&c.due<=next){
+        summary.due++
+        const lines=c.targets?outbound(o,c):[c.target||{kind:o.lines[c.index].kind,qty:c.qty}]
+        for(const l of lines)reserve.set(l.kind,round((reserve.get(l.kind)||0)+l.qty))
+      }
+    }
+    if(c.state==='done'&&(c.closed||c.date)===date){
+      summary.processed++
+      if(['damage','resend','exchange','mixed'].includes(c.kind))summary[c.kind]++
+    }
   }
-  const issues=(db.requests||[]).filter(r=>dayOf(r.created)<=date)
-  const open=issues.filter(r=>['open','working','handled'].includes(r.events.filter(e=>dayOf(e.created)<=date).at(-1)?.state))
-  const fresh=issues.filter(r=>dayOf(r.created)===date)
-  const finished=rows.filter(({c})=>c.state==='done'&&(c.closed||c.date)===date)
-  return {reserve,summary:{
-    customers:count(fresh,r=>r.source==='customer'),stores:count(fresh,r=>r.source==='store'),
-    resolved:count(issues,r=>r.state==='done'&&dayOf(r.updated)===date),
-    waiting:count(open,r=>r.source==='customer'),held:count(open,r=>r.source==='store'),
-    pending:pending.length,due:due.length,unscheduled:count(pending,({c})=>!c.due),
-    processed:finished.length,damage:count(finished,({c})=>c.kind==='damage'),
-    resend:count(finished,({c})=>c.kind==='resend'),exchange:count(finished,({c})=>c.kind==='exchange'),
-    mixed:count(finished,({c})=>c.kind==='mixed')
-  }}
+  for(const r of db.requests||[]){
+    const d=dayOf(r.created)
+    if(d>date)continue
+    if(d===date)summary[r.source==='customer'?'customers':'stores']++
+    if(r.state==='done'&&dayOf(r.updated)===date)summary.resolved++
+    if(['open','working','handled'].includes(r.events.findLast(e=>dayOf(e.created)<=date)?.state))
+      summary[r.source==='customer'?'waiting':'held']++
+  }
+  return {reserve,summary}
 }
 function preparation(db,date,next,reserve){
   const lots=balanceRows({...db,movements:db.movements.filter(m=>m.date<=date)})
@@ -146,26 +152,26 @@ function guidance(r){
   return tips
 }
 function analyze(db,date,latest){
-  const next=shift(date,1),orders=db.orders.filter(o=>o.date===date)
+  const next=shift(date,1),orders=db.forDay?db.forDay(date):db.orders.filter(o=>o.date===date)
   const costs=[...db.expenses,...lossExpenses(db)]
   const trend=Array.from({length:7},(_,i)=>{
     const d=shift(date,i-6)
-    const {net,profit,count}=stats(db.orders.filter(o=>o.date===d),costs.filter(e=>e.date===d))
+    const {net,profit,count}=stats(db.forDay?db.forDay(d):db.orders.filter(o=>o.date===d),costs.filter(e=>e.date===d))
     return {date:d,net,profit,count}
   })
   const sales=stats(orders,costs.filter(e=>e.date===date))
   const active=o=>['paid','packed','done'].includes(o.status)
   const buyers=new Set(orders.filter(active).map(o=>o.customerId))
-  const prior=new Set(db.orders.filter(o=>o.date<date&&active(o)).map(o=>o.customerId))
+  const prior=db.priorBuyers?db.priorBuyers(buyers):new Set(db.orders.filter(o=>o.date<date&&active(o)).map(o=>o.customerId))
   const repeat=count([...buyers],id=>prior.has(id))
-  const lastSale=sales.count?null:db.orders.reduce((d,o)=>o.date<date&&active(o)&&o.date>d?o.date:d,'')||null
+  const lastSale=sales.count?null:db.lastSale?db.lastSale():db.orders.reduce((d,o)=>o.date<date&&active(o)&&o.date>d?o.date:d,'')||null
   const clients={buyers:buyers.size,repeat,newBuyers:buyers.size-repeat,due:count(db.customers,c=>!c.quiet&&c.next&&c.next<=next)}
-  const future=db.orders.filter(o=>o.date===next)
+  const future=db.forDay?db.forDay(next):db.orders.filter(o=>o.date===next)
   const tomorrow={paid:count(future,active),unpaid:count(future,o=>o.status==='unpaid'),pending:sum(future.filter(o=>o.status==='unpaid'),o=>total(o).sum)}
   const {summary:care,reserve}=aftercare(db,date,next)
   const {plan,materials}=preparation(db,date,next,reserve)
   const report={date,next,lastSale,sales,trend,clients,care,plan,materials,tomorrow,
-    orders:{all:orders.length,...Object.fromEntries(['unpaid','paid','packed','done','refund','cancel'].map(k=>[k,count(orders,o=>o.status===k)]))}}
+    orders:{all:orders.length??orders.reduce(n=>n+1,0),...Object.fromEntries(['unpaid','paid','packed','done','refund','cancel'].map(k=>[k,count(orders,o=>o.status===k)]))}}
   if(latest?.day===date){
     const models=new Map(latest.items.map(item=>[item.id,item]))
     for(const p of plan){

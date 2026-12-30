@@ -176,7 +176,7 @@ export function drivers(sql,snapshot,audit,dispatch,now=Date.now,ack,respond){
     const rate=rates(b,t)
     const fuel=fix?Math.round(fix.distance*rate.fuel100*rate.price/1000):0
     const path=full?all('SELECT at,lng,lat,cut,accuracy,distance FROM driver_gps WHERE book=? AND trip=? ORDER BY at',book,t.id):[]
-    return {...task,fix:fix&&{at:fix.at,lng:fix.lng,lat:fix.lat,accuracy:fix.accuracy},path,rate,fuel,
+    return {...task,costs:t.costs,fix:fix&&{at:fix.at,lng:fix.lng,lat:fix.lat,accuracy:fix.accuracy},path,rate,fuel,
       binding:r?.driver?'已绑定':r?.code&&r.expires>now()?'待领取':r?.code?'口令过期':'未绑定',
       ended:!!r?.finished,open:events.filter(e=>e.kind==='issue'&&!e.resolution).length}
   }
@@ -209,7 +209,7 @@ export function drivers(sql,snapshot,audit,dispatch,now=Date.now,ack,respond){
     })
   }
   function admin(book,user,a){
-    const {db:b,rev}=snapshot(book)
+    const {db:b,rev}=snapshot(book,a)
     if(a.op==='alternatives'){
       assert(rev===a.rev,'订单已变化，请刷新',409)
       const f=facts(book,b),result=alternatives(b,a.p,f)
@@ -249,7 +249,7 @@ export function drivers(sql,snapshot,audit,dispatch,now=Date.now,ack,respond){
     const t=trip(b,a.id)
     if(a.op==='list'){
       const tasks=(b.trips||[]).filter(t=>!t.cancelled).map(t=>details(book,b,t,row(book,t.id),true,t.id===a.id))
-      return {tasks,rev,at:now()}
+      return {tasks,rev,at:now(),page:b.driverPage}
     }
     assert(t,'车次不存在或已取消')
     const log=(event,ref='')=>audit(user,book,'司机 · '+event,tripNo(t)+' '+ref)

@@ -4,7 +4,7 @@ RUN ls -lh /boot; du -sh /lib/* /usr/lib /usr/bin; command -v dockerd; ls -l /li
 COPY vm/init /init
 COPY hosts/start.sh /opt/hosts/start.sh
 RUN sed -i 's/\r$//' /init /opt/hosts/start.sh && chmod 755 /init && mkdir -p /data /tmp /run /sys /proc /dev && \
-  find init bin sbin etc lib usr opt dev proc sys run data var tmp root -path usr/local -prune -o -print | cpio -o -H newc | gzip -1 >/guest.gz
+  (printf '%s\n' dev proc sys run tmp; find init bin sbin etc lib usr opt data var root -path usr/local -prune -o -print) | cpio -o -H newc | gzip -1 >/guest.gz
 FROM node:24-alpine AS emulator
 RUN apk add --no-cache qemu-system-x86_64 qemu-img iproute2 socat
 RUN command -v qemu-system-x86_64 && qemu-system-x86_64 -accel help

@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto'
 import {simulation,wechatGateway,liveConfig,decode,paymentArgs,randomNo,need} from './wxgateway.mjs'
-import {dateStr,shift,total,valid,change,lookup} from './public/domain.js'
+import {dateStr,shift,total,valid,change,lookup,cloneTrade} from './public/domain.js'
 import {localStock} from './public/network.js'
 import {pendingRefund} from './public/campaigns.js'
 import {billFor} from './public/family.js'
@@ -129,7 +129,7 @@ export function payments({sql,read,write,sweep,audit,port,appId,simulationOn=tru
     return makeRefund(extra,o,first,clean,actor)
   }
   function customer(book,a){
-    const b=read(book).db,o=target(b,a.id)
+    const b=read(book,a.id).db,o=target(b,a.id)
     need(o?.web&&o.web.owner===ownerFor(a.token)&&o.web.phone===digest(o.phone),'仅能支付自己的小程序订单',403)
     return {b,o}
   }
@@ -145,7 +145,7 @@ export function payments({sql,read,write,sweep,audit,port,appId,simulationOn=tru
     const g=gateway(book)
     need(g,'该账本未启用微信支付',403)
     if(book==='live')need(identity.mode==='wechat'&&identity.openid&&identity.appid===g.config.appid&&appId()===identity.appid,'请用绑定的微信小程序登录',403)
-    const shadow=structuredClone(b)
+    const shadow=cloneTrade(b)
     change(shadow,extra?weightCommand(o):collect(o),true)
     const existing=extra?supplement(book,o.id):origin
     if(existing){
@@ -202,7 +202,7 @@ export function payments({sql,read,write,sweep,audit,port,appId,simulationOn=tru
     need(active(t),'已关闭的交易出现迟到通知，请复核')
     const b=t.book
     sweep(b)
-    const {db,rev}=read(b),o=target(db,t.oid)
+    const {db,rev}=read(b,t.oid),o=target(db,t.oid)
     need(o?.web&&stamp(o)===t.bind,'原单信息不一致，请人工复核')
     const day=billDate(d.success_time||now())
     need(valid(day)&&day<=dateStr(),'渠道时间不正确')
@@ -229,7 +229,7 @@ export function payments({sql,read,write,sweep,audit,port,appId,simulationOn=tru
       need(charge(o)===t.amount,'本地订单金额不一致')
       let returnMoney=o.status==='cancel'
       if(o.status==='unpaid'){
-        try{change(structuredClone(db),command,true)}catch{returnMoney=true}
+        try{change(cloneTrade(db),command,true)}catch{returnMoney=true}
       }else need(returnMoney,'订单已由其他渠道收款，请复核')
       if(returnMoney){
         write(b,{op:'wxTransit',id:t.oid,rev},{t,day,transit:true,cancel:o.status==='unpaid',finish(){
@@ -342,7 +342,7 @@ export function payments({sql,read,write,sweep,audit,port,appId,simulationOn=tru
     if(!documents.length)return data
     const g=gateway(book)
     const byOrder=new Map()
-    for(const t of all("SELECT oid,number,status,amount,kind,parent FROM wx_jobs WHERE book=? AND status<>'closed' ORDER BY rowid",book)){
+    for(const t of all("SELECT oid,number,status,amount,kind,parent FROM wx_jobs WHERE book=? AND oid IN (SELECT value FROM json_each(?)) AND status<>'closed' ORDER BY rowid",book,JSON.stringify(documents.map(x=>x.id)))){
       if(!byOrder.has(t.oid))byOrder.set(t.oid,[])
       byOrder.get(t.oid).push(t)
     }

@@ -101,7 +101,9 @@ function charge(x,e,amount,reason,shared){
   if(!shared&&x.trip&&key==='delivery')x.tripDelivery+=amount
   x.entries.push({e,amount,reason,shared,key})
 }
-export function buildLedger(db,includeOpen=false){
+export function buildLedger(db,includeOpen=false,sink){
+  const costs=[...db.expenses,...lossExpenses(db)],lossMap=new Map()
+  if(sink)for(const c of db.losses||[])push(lossMap,c.order,c)
   const rows=[],byDay=new Map(),byGroup=new Map()
   const origins=new Map((db.customers||[]).map(c=>[c.id,c.origin||0]))
   const trips=new Map(),freight=new Map(),posted=new Set(),campaignFees=new Map()
@@ -121,6 +123,7 @@ export function buildLedger(db,includeOpen=false){
       if(item.cost)push(freight,item.id,{t,cost:item.cost,e:expenses.get(linked.get(item.group+'/'+item.store))})
     }
   }
+  if(sink)sink.start(costs.filter(e=>!posted.has(e.id)).map(e=>({e,g:campaignFees.get(e.id),kind:damaged.get(e.id)})))
   for(const o of db.orders){
     if(!['done','refund','paid','packed'].includes(o.status))continue
     const legs=trips.get(o.id)||[],items=orderParts(o,legs[0]?.t,includeOpen)
@@ -174,14 +177,19 @@ export function buildLedger(db,includeOpen=false){
       }
       allocate(target,part.cost,(x,n)=>charge(x,part.e,n,tripNo(t)+' · '+methods[t.method],false))
     }
+    if(sink){
+      applyLosses(items,lossMap.get(o.id)||[])
+      items.sort(idSort)
+    }
     for(const x of items){
       x.channel=origins.get(o.customerId)||0
+      if(sink){sink.add(x);continue}
       rows.push(x);push(byDay,x.date,x)
       if(x.campaign)push(byGroup,x.campaign,x)
     }
   }
+  if(sink)return sink.finish(costs)
   for(const xs of [...byDay.values(),...byGroup.values()])xs.sort(idSort)
-  const costs=[...db.expenses,...lossExpenses(db)]
   for(const e of costs){
     if(posted.has(e.id))continue
     const g=campaignFees.get(e.id),kind=damaged.get(e.id)
@@ -211,7 +219,17 @@ export function buildLedger(db,includeOpen=false){
       })
     }
   }
-  for(const c of db.losses||[]){
+  applyLosses(rows,db.losses||[])
+  const assigned=new Map()
+  for(const x of rows){
+    finalize(x)
+    for(const a of x.entries)assigned.set(a.e.id,(assigned.get(a.e.id)||0)+a.amount)
+  }
+  for(const e of costs)verify((assigned.get(e.id)||0)===e.amount,'支出 #'+e.id+' 未完整分摊')
+  return rows
+}
+function applyLosses(rows,losses){
+  for(const c of losses){
     if(!c.written&&!c.fee&&!c.payments.length)continue
     const matches=rows.filter(x=>x.order?.id===c.order&&x.product===x.order.lines[c.line]?.kind)
     const x=matches.find(x=>x.trip===c.trip)||matches[0]
@@ -220,16 +238,14 @@ export function buildLedger(db,includeOpen=false){
     x.recovery+=c.payments.reduce((n,p)=>n+p.amount,0)
     x.delivery+=c.fee||0
   }
-  const assigned=new Map()
-  for(const x of rows){
+}
+export function finalize(x){
     x.loss=Math.max(x.retained,x.damage)+x.writeOff
     x.profit=x.net+x.recovery-x.purchase-x.packaging-x.commission-x.pickup-x.delivery-x.writeOff-x.other
     x.direct=x.profit+x.shared
-    for(const a of x.entries)assigned.set(a.e.id,(assigned.get(a.e.id)||0)+a.amount)
-  }
-  for(const e of costs)verify((assigned.get(e.id)||0)===e.amount,'支出 #'+e.id+' 未完整分摊')
-  return rows
+    return x
 }
+export {charge,baseLine}
 export function summarize(rows){
   const s={...zeros(),qty:0}
   const orders=new Set(),pending=new Set(),trips=new Set(),stores=new Set()

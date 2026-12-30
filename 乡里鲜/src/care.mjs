@@ -13,29 +13,35 @@ const group=(map,k,x)=>{
   if(!map.has(k))map.set(k,[])
   map.get(k).push(x)
 }
-function evidence(c,day,events,training){
-  const carts=new Map(),scores=new Map()
-  const support={requests:0,open:0,pending:0,closed:0,last:'',kind:'',order:0}
+function collect(day,events){
+  const carts=new Map(),support={requests:0,open:0,pending:0,closed:0,last:'',kind:'',order:0}
   let waiting=0,unfilled=0
-  for(const o of c.orders){
+  function add(o,t){
     if(o.status==='unpaid'&&o.date>=day)waiting++
     if(o.status==='paid'||o.status==='packed')unfilled++
     if(o.date<=day&&['paid','packed','done'].includes(o.status)){
       const cart=carts.get(o.date)||{qty:new Map(),net:0}
-      cart.net+=total(o).net
+      cart.net+=t.net
       for(const l of remainingLines(o))cart.qty.set(l.kind,plus(cart.qty.get(l.kind)||0,l.qty))
       carts.set(o.date,cart)
     }
-    for(const r of events.get(o.id)||[]){
-      if(dayOf(r.created)>day)continue
+    for(const r of events.get(o.id)||[])issue(o.id,r)
+  }
+  function issue(oid,r){
+      if(dayOf(r.created)>day)return
       support.requests++
       const state=(r.events||[]).filter(e=>dayOf(e.created)<=day).at(-1)?.state||r.state
       if(['open','working','handled'].includes(state)){
-        support.open++;support.order=o.id
+        support.open++;support.order=oid
       }else if(state==='done'&&r.updated&&dayOf(r.updated)<=day&&dayOf(r.updated)>support.last)support.last=dayOf(r.updated)
-    }
   }
-  for(const {o,c:item} of serviceRows(c.orders)){
+  return {add,issue,read:()=>({carts,support,waiting,unfilled})}
+}
+function evidence(c,day,events,training){
+  const scores=new Map(),source=c.collected||collect(day,events)
+  if(!c.collected)for(const o of c.orders)source.add(o,total(o))
+  const {carts,support,waiting,unfilled}=source.read()
+  for(const {o,c:item} of c.servicesForCare||serviceRows(c.orders)){
     if(item.date>day)continue
     if(item.state==='pending'||item.closed>day){
       support.pending++;support.order=o.id
@@ -64,6 +70,8 @@ function evidence(c,day,events,training){
     for(const id of carts.get(d).qty.keys())group(training,id,{x:features(id,d),y:elapsed(d,dates.at(-1)),owner:c.id})
   }
   const gaps=dates.slice(1).map((d,i)=>elapsed(dates[i],d)).slice(-6)
+  const keep=new Set(ranked.map(x=>x.last))
+  for(const d of dates)if(!keep.has(d))carts.delete(d)
   return {c,support,gaps,waiting,unfilled,ranked,features}
 }
 function predict({c,ranked,features,gaps},training){
@@ -152,7 +160,11 @@ function analyzeCare(db,day=dateStr()){
     if(!lot.stopped&&lot.date<=day&&lot.qty>0&&suppliers.has(lot.supplier)&&(!lot.expiry||lot.expiry>=day))available.add(lot.kind)
   }
   const goods=new Map(db.products.map(p=>[p.id,{name:p.name,unit:p.unit,available:p.enabled&&(!p.tracked||available.has(p.id))}]))
-  const customers=profiles(db,day).map(c=>evidence(c,day,events,training))
+  const customers=Array.from(db.eachProfile?db.eachProfile(day,()=>collect(day,events)):profiles(db,day),c=>{
+    const result=evidence(c,day,events,training)
+    if(db.eachProfile){delete c.orders;delete c.servicesForCare;delete c.collected}
+    return result
+  })
   return customers.map(x=>advise(x,training,goods,day)).sort((a,b)=>a.priority-b.priority||Number(b.risk)-Number(a.risk)||(b.gap||0)-(a.gap||0)||a.id-b.id)
 }
 function carePlans(sql,view,now=()=>new Date()){
@@ -171,12 +183,12 @@ function carePlans(sql,view,now=()=>new Date()){
     if(prev?.day===day&&prev.rev===rev)return
     save.run(book,day,rev,dt.toISOString(),JSON.stringify(analyzeCare(db,day)))
   }
-  function get(book){
-    update(book)
+  function get(book,ready=false){
+    if(!ready)update(book)
     const {body,...meta}=read.get(book)
     return {book,...meta,rows:JSON.parse(body)}
   }
-  return {get,tick:()=>sql.prepare('SELECT id FROM books').all().forEach(r=>update(r.id)),reset:book=>clear.run(book)}
+  return {get,update,save,state,tick:()=>sql.prepare('SELECT id FROM books').all().forEach(r=>update(r.id)),reset:book=>clear.run(book)}
 }
 export {analyzeCare,carePlans}
 

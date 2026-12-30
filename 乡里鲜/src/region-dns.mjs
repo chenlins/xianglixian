@@ -4,7 +4,7 @@ import {Resolver} from 'node:dns/promises'
 
 export const domain='shop.xlx.test',ttl=2,port=5354
 export const sites=['成都','上海','深圳'].map((name,i)=>({
-  id:'abc'[i],gateway:'g'+(i+1),name,ip:'10.205.'+(11+i)+'.11'
+  id:'abc'[i],gateway:'g'+(i+1),name,ip:(process.env.XLX_COMPARE_TEST==='3'?'10.208.':process.env.XLX_COMPARE_TEST==='2'?'10.207.':process.env.XLX_COMPARE_TEST==='1'?'10.206.':'10.205.')+(11+i)+'.11'
 }))
 export function addresses(s){
   if(!s.active)return []

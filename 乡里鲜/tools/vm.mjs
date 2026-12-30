@@ -26,10 +26,10 @@ export function vmConfig(id,base,secret,release){
 }
 export function build(regional=false){
   const home=storage(regional)
-  const images=regional?['xlx-region-node:6.8','xlx-region-gateway:6.8']:['xlx-host-node:6.4','xlx-host-gateway:6.4']
+  const images=regional?['xlx-region-node:7.4','xlx-region-gateway:7.4']:['xlx-host-node:6.4','xlx-host-gateway:6.4']
   mkdirSync(join(home,'bundle'),{recursive:true})
   const file=join(home,'bundle','images.tar')
-  docker(['build','-f','deploy/vm/Dockerfile','--target',regional?'routed':'runner','-t',regional?'xlx-route-qemu:6.8':'xlx-qemu:6.4','deploy'])
+  docker(['build','-f','deploy/vm/Dockerfile','--target',regional?'routed':'runner','-t',regional?'xlx-route-qemu:7.4':'xlx-qemu:6.4','deploy'])
   for(const [i,name] of images.entries()){
     docker(['build','-f','deploy/mesh/Dockerfile','--target',i?(regional?'region-gateway':'host-gateway'):'node','-t',name,'.'])
   }
@@ -51,7 +51,8 @@ export function vmLab(project='xlx-vm',dir){
   const prefix=regional?'XLX_REGIONS_':'XLX_VM_'
   const env={...process.env,[prefix+'DIR']:resolve(dir).replaceAll('\\','/')}
   for(let i=0;i<8;i++)env[prefix+'PORT_'+i]=String(base+i)
-  const compose=(args,silent)=>docker(['compose','-p',project,'-f',regional?'compose.regions.yaml':'compose.vm.yaml',...args],env,silent)
+  const extra=regional&&isTest&&process.env.XLX_SOAK_VM==='1'?['-f','deploy/regions/soak.yaml']:[]
+  const compose=(args,silent)=>docker(['compose','-p',project,'-f',regional?'compose.regions.yaml':'compose.vm.yaml',...extra,...args],env,silent)
   const key=join(dir,'observer.key')
   const secret=()=>readFileSync(key,'utf8').trim()
   const up=()=>{
@@ -123,7 +124,7 @@ export async function ready(lab,until,ms=100000){
   while(Date.now()<end){
     try{
       const s=await lab.diagnostics()
-      if(until(s)&&!lab.regional)return s
+      if(until(s)&&(!lab.regional||lab.standalone70&&s.regions?.confirmed===3))return s
       if(lab.regional&&until(s)&&await liveDNS(lab,s)){
         const key=s.epoch+'-'+s.regions.address
         if(key===passed)return s
@@ -206,6 +207,8 @@ async function main(regional,cmd='status',id,value){
     console.table(s.races?.slice(0,5)||[])
     console.log('增量版本',s.seq,'最近压缩字节',s.feed?.recent||0,'累计字节',s.feed?.bytes||0,'分片',s.feed?.shards.length||16)
     console.table(s.nodes.map(({id,performance:p})=>({机房:id,接收字节:p?.received,发出字节:p?.sent,最近同步毫秒:p?.delay,读每秒:p?.read.rps,写每秒:p?.write.rps,读P95:p?.read.p95,写P95:p?.write.p95})))
+    console.log('归档',s.archive?.count||0,'次 清理至',s.archive?.cleaned||0,'未清理增量',(s.feed?.bytes||0)-(s.archive?.bytes||0),'字节')
+    console.table(s.nodes.map(n=>({机房:n.id,数据库:n.storage?.allocated,业务行:n.storage?.rows,冷日志:n.cold?.archives,etcd:n.bytes,使用:n.inUse,恢复:n.cold?.restored,异常:n.cold?.error})))
     console.log('最近调度',s.regions.traffic?.events.slice(0,3))
   }else console.log('跨服务器演练 http://127.0.0.1:29186/#vm  主机',s.leader,'VIP',s.gateway.vip,'网关',s.gateway.active||'等待接管')
   console.table(s.nodes.map((n,i)=>({服务器:n.id,IP:n.machine?.ip,引擎:n.machine?.engine,启动:n.machine?.boot,在线:n.up,网关:s.gateway.rows[i].state,同步:n.matched,版本:n.seq})))

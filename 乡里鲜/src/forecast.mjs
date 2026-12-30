@@ -67,7 +67,7 @@ function indexSales(db,day){
     }
   }
   const first=shift(day,1)
-  for(const {o,c} of serviceRows(db.orders)){
+  for(const {o,c} of db.serviceHistory||serviceRows(db.orders)){
     if(c.state!=='pending')continue
     const lines=c.targets?outbound(o,c):[c.target||{kind:o.lines[c.index].kind,qty:c.qty}]
     for(const l of lines){

@@ -197,8 +197,9 @@ test('超大提交先分块再确认，版本冲突不会公布部分结果',asy
     return Response.json({header:{revision:'89'},succeeded:calls.length!==2})
   })
   await assert.rejects(publishSegment({rev:'80'},{seq:2},packet),VersionConflict)
-  assert.ok(calls.every(c=>c.success.every(x=>!x.request_put||Buffer.from(x.request_put.key,'base64').toString().startsWith('delta/v1/shard/'))))
-  assert.ok(calls.some(c=>c.success[0].request_delete_range))
+    assert.ok(calls.every(c=>!c.success||c.success.every(x=>!x.request_put||/^delta\/(v1\/shard|pending)\//.test(Buffer.from(x.request_put.key,'base64').toString()))))
+  assert.ok(calls[0].success.some(x=>Buffer.from(x.request_put.key,'base64').toString()==='delta/pending/'+packet.entry.id))
+  assert.ok(calls.some(c=>c.success?.[0].request_delete_range))
   assert.ok(Math.max(...packet.blocks.map(x=>x[1].length))<=384*1024)
 })
 test('读写指标分开计算，超时和业务拒绝不记为成功吞吐量',()=>{

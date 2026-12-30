@@ -5,8 +5,8 @@ import {balanceRows} from './public/stock.js'
 import {supplyValues} from './public/materials.js'
 const check=(ok,msg)=>{if(!ok)throw Error(msg)}
 export const scope=book=>book.startsWith('demo')?'demo':'live'
-export function companies(sql,read){
-  sql.exec('CREATE TABLE IF NOT EXISTS company_names(book TEXT PRIMARY KEY REFERENCES books(id),name TEXT NOT NULL,ver INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS company_keys(book TEXT,store INTEGER,access TEXT NOT NULL,PRIMARY KEY(book,store))')
+export function companies(sql,read,readOnly=false){
+  if(!readOnly)sql.exec('CREATE TABLE IF NOT EXISTS company_names(book TEXT PRIMARY KEY REFERENCES books(id),name TEXT NOT NULL,ver INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS company_keys(book TEXT,store INTEGER,access TEXT NOT NULL,PRIMARY KEY(book,store))')
   const all=()=>sql.prepare('SELECT b.id,c.name,c.ver FROM books b LEFT JOIN company_names c ON c.book=b.id ORDER BY b.rowid').all()
     .map(r=>({id:r.id,name:r.name||'乡里鲜',ver:r.ver||0}))
   const names=book=>all().filter(r=>scope(r.id)===scope(book))
@@ -35,14 +35,14 @@ export function companies(sql,read){
   function report(book,from,to){
     check(known(book)&&valid(from)&&valid(to)&&from<=to,'请核对公司和统计日期')
     const rows=names(book).map(c=>{
-      const {db:b,rev}=read(c.id)
-      const s=summarize(buildLedger(b).filter(x=>x.date>=from&&x.date<=to))
-      const cash=cashSummary(fundState(b.funds),from,to)
+      const {db:b,rev,period}=read(c.id)
+      const s=period?.now||summarize(buildLedger(b).filter(x=>x.date>=from&&x.date<=to))
+      const cash=cashSummary(b.cashState||fundState(b.funds),from,to)
       const outstanding=openItems(b,total)
       const stock=balanceRows(b).reduce((n,l)=>n+Math.round(l.cost*l.qty),0)+supplyValues(b).reduce((n,x)=>n+x.value,0)
       return {...c,rev,orders:s.orders,sales:s.net,purchase:s.purchase,packaging:s.packaging,delivery:s.delivery,fees:s.commission+s.pickup,profit:s.profit,
         closing:cash.closing,cashflow:cash.net,stock,due:outstanding.due,expected:outstanding.expected,
-        stores:b.stores.length,people:b.customers.length,warehouses:b.network?.warehouses.length||1}
+        stores:b.stores.length,people:b.peopleCount??b.customers.length,warehouses:b.network?.warehouses.length||1}
     })
     const combined={}
     for(const key of ['orders','sales','purchase','packaging','delivery','fees','profit','closing','cashflow','stock','due','expected','stores','people','warehouses'])

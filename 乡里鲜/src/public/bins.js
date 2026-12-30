@@ -18,7 +18,7 @@ export function balances(db,material=false){
     if(x.from!==undefined){
       add(x.from,x.lot,-x.qty)
       add(x.to,x.lot,x.qty)
-    }else add(x.order?orders.get(x.order)??1:warehouseOf(x),x.lot,x.qty)
+    }else add(x.order?orders.get(x.order)??warehouseOf(x):warehouseOf(x),x.lot,x.qty)
   }
   return (wh,lot)=>(map.get(wh+'/'+lot)||0)/1000
 }

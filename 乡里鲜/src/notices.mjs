@@ -222,7 +222,7 @@ export function notices(sql,read,{clock=Date.now,trial=false,deliver,busy=()=>fa
   }
   function verify(j){
     const cfg=config(j.book),g=grant(j.book,j.owner,j.kind),rule=cfg.rules.find(x=>x.kind===j.kind)
-    const why=invalid(j,read(j.book),cfg,g,rule)
+    const why=invalid(j,read(j.book,j.oid),cfg,g,rule)
     return {why,g,rule,cfg}
   }
   function complete(j,result){

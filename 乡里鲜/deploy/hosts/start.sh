@@ -11,7 +11,7 @@ esac
 if [ "${XLX_REGION:-0}" = 1 ]; then
   [ "$HOST_IP" = "10.205.$number.11" ] && [ "$PREFIX" = "10.205.$number" ] || exit 1
   a=10.205.11.11 b=10.205.12.11 c=10.205.13.11
-  node=xlx-region-node:6.8 gate=xlx-region-gateway:6.8
+  node=xlx-region-node:7.4 gate=xlx-region-gateway:7.4
   export XLX_REGION=1 XLX_VIP=''
 else
   [ "$HOST_IP" = "$PREFIX.$number" ] || exit 1

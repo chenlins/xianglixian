@@ -1,5 +1,6 @@
 import {gzipSync,gunzipSync} from 'node:zlib'
 import {randomUUID} from 'node:crypto'
+import {countOrders,rowEnabled} from './book-rows.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import {existsSync,readFileSync,writeFileSync,renameSync,unlinkSync} from 'node:fs'
 import {hash,Replica,count,empty,schema} from './mesh-delta.mjs'
@@ -85,24 +86,34 @@ export async function readSegment(seq){
   insist(entry.seq===seq,'增量序号不一致')
   const names=entry.parts.flatMap(x=>Array.from({length:x.n},(_,i)=>path(entry.id,x.shard,i)))
   const data=await batch(names)
-  return {entry,...unpack(entry,new Map(names.map((k,i)=>[k,data[i]])))}
+  const blocks=names.map((k,i)=>[k,data[i]])
+  return {entry,blocks,...unpack(entry,new Map(blocks))}
 }
 // Large transactions stage immutable, uniquely named blocks first. Only a
 // single majority CAS can publish their manifest, version and complete head.
 export async function publishSegment(base,next,{entry,blocks}){
   const extra=[put(key(entry.seq),JSON.stringify(entry))]
   const staged=entry.bytes>3*1024*1024||blocks.length>96
+  const marker='delta/pending/'+entry.id
   if(!staged)for(const b of blocks)extra.push(put(...b))
+  else extra.push({request_delete_range:{key:code(marker)}})
   try{
     if(staged)for(let i=0;i<blocks.length;i+=8){
-      const r=await rpc('kv/txn',{compare:[compareHead(base)],success:blocks.slice(i,i+8).map(b=>put(...b))},20000)
+      const success=blocks.slice(i,i+8).map(b=>put(...b))
+      if(!i)success.push(put(marker,JSON.stringify({at:Date.now(),rev:base.rev,entry})))
+      const r=await rpc('kv/txn',{compare:[compareHead(base)],success},20000)
       insist(r.header?.revision,'暂存结果未确认')
       if(!r.succeeded)throw new VersionConflict()
     }
     return await publish(base,next,null,extra)
   }catch(e){
     if(staged&&e instanceof VersionConflict){
-      for(let i=0;i<blocks.length;i+=48)await rpc('kv/txn',{success:blocks.slice(i,i+48).map(([k])=>({request_delete_range:{key:code(k)}}))}).catch(()=>{})
+      // Reclaim only when this attempt lost an explicit head comparison.
+      // A failed cleanup leaves the durable marker for the periodic sweep.
+      try{
+        for(let i=0;i<blocks.length;i+=48)await rpc('kv/txn',{success:blocks.slice(i,i+48).map(([k])=>({request_delete_range:{key:code(k)}}))})
+        await rpc('kv/deleterange',{key:code(marker)})
+      }catch{}
     }
     throw e
   }
@@ -189,21 +200,31 @@ export class Feed{
   }
   async pull(h,seed){
     if(!h?.feed)return
+    if(this.cold?.copying)await this.cold.copying
     this.load(h)
+    if(!this.replica&&this.cold)await this.cold.recover(this,h)
     if(!this.replica&&this.seq){
       await seed()
       this.adopt(this.seq)
     }
     insist(this.seq<=h.seq,'拒绝回退本地副本')
     for(let n=this.seq+1;n<=h.seq;n++){
-      const {entry,ddl,rows,parts}=await readSegment(n)
+      let packet
+      try{packet=await readSegment(n)}catch(e){
+        if(!this.cold||!await this.cold.recover(this,h))throw e
+        n=this.seq
+        continue
+      }
+      const {entry,ddl,rows,parts}=packet
       if(!this.replica&&n===1&&ddl)this.create(ddl)
       const r=this.replica
       insist(r?.digest===entry.prev,'缺失前置版本，拒绝增量应用')
       const edits=r.decode(rows,parts),stage=r.stage(edits)
       insist(stage.digest===entry.digest,'增量应用后的摘要不一致')
+      if(this.cold?.copying)await this.cold.copying
       r.apply(edits,stage,true)
       this.save(n)
+      this.cold?.record(this.file,packet)
       this.meter.received+=entry.bytes
       this.meter.applied++
     }
@@ -213,14 +234,25 @@ export class Feed{
     const r=this.replica
     if(base.seq)insist(base.seq===this.seq&&(!base.feed||base.hash===r.digest),'本地版本已变化')
     if(!r.dirty())return null
-    const edits=r.capture(await dirty())
+    const edits=await r.captureAsync(await dirty())
     if(!edits.length)return null
     const stage=r.stage(edits)
     const seq=base.seq+1,at=Date.now()
     const packet=segment(r.encode(edits),seq,r.digest,stage.digest,seq===1?r.ddl:undefined)
-    const orders=r.work.prepare("SELECT sum(json_array_length(body,'$.orders')) n FROM books").get().n
+    const orders=r.work.prepare('SELECT sum('+countOrders+') n FROM books').get().n
     const next={...base,seq,at,orders,reason,hash:stage.digest,feed:manifest(base,packet,at,this.id),bytes:packet.entry.bytes}
     if(action)next.writes=committed(base,this.id,action,seq,at)
+    next.feed.rowStore=rowEnabled(r.work)
+    next.feed.cut=base.feed?.cut||0
+    next.feed.cutBytes=base.feed?.cutBytes||0
+    // Keep the first proof at 24. Large stores need much less frequent
+    // full disk copies for small deltas. The byte ceiling remains unchanged.
+    const interval=orders>=250000&&next.feed.cut?192:24
+    if(this.cold&&(seq-next.feed.cut>=interval||next.feed.bytes-next.feed.cutBytes>=8*1024*1024)){
+      packet.entry.cut=true
+      next.feed.cut=seq
+      next.feed.cutBytes=next.feed.bytes
+    }
     let confirmed
     try{confirmed=await publishSegment(base,next,packet)}
     catch(e){
@@ -235,8 +267,10 @@ export class Feed{
       }
       throw e
     }
+    if(this.cold?.copying)await this.cold.copying
     r.apply(edits,stage,false)
     this.save(seq)
+    this.cold?.record(this.file,packet)
     this.meter.sent+=packet.entry.bytes
     return confirmed
   }

@@ -294,6 +294,7 @@ export function prep(db,store=0){
   const rows=[]
   for(const s of db.family?.subs||[])if(!store||s.store===store)for(const x of s.slots){
     const o=find(db.orders,x.order),b=billFor(db,x.bill)
+    if(db.counterPage&&x.order&&!o)continue
     if(x.cancelled||!o&&(s.paused||b?.status!=='paid')||o&&['done','refund'].includes(o.status))continue
     const g=find(db.campaigns,o?.campaign)
     const items=o?fulfillmentItems(o):x.offer.items

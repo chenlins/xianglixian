@@ -15,14 +15,26 @@ export function startMember(id){
     '--advertise-client-urls=http://127.0.0.1:2379','--listen-peer-urls=http://0.0.0.0:2380',
     '--initial-advertise-peer-urls='+peer,'--initial-cluster-token='+(process.env.XLX_REGION==='1'?'xlx-regions-local-v1':'xlx-mesh-local-v1'),
     '--initial-cluster='+members.map(k=>k+'=http://xlx'+k+':2380').join(','),
-    '--initial-cluster-state=new','--max-request-bytes=16777216','--quota-backend-bytes=1073741824',
+    '--initial-cluster-state=new','--max-request-bytes=16777216','--quota-backend-bytes='+(process.env.XLX_REGION==='1'?2147483648:1073741824),
     '--auto-compaction-mode=revision','--auto-compaction-retention=40','--heartbeat-interval=150',
     '--election-timeout=1500','--log-level=warn']
   return spawn('/usr/local/bin/etcd',args,{stdio:['ignore','ignore','inherit'],env:{PATH:process.env.PATH}})
 }
 export async function rpc(path,body={},ms=2400){
-  const r=await fetch('http://127.0.0.1:2379/v3/'+path,{method:'POST',headers:{'content-type':'application/json'},
-    body:JSON.stringify(body),signal:AbortSignal.timeout(ms)})
+  let r
+  // Only repeat observational requests. A timed-out transaction, lease or
+  // payment must be reconciled against the committed head, never replayed.
+  const observe=['kv/range','maintenance/status'].includes(path)&&ms===2400
+  for(let i=0;;i++){
+    try{
+      r=await fetch('http://127.0.0.1:2379/v3/'+path,{method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify(body),signal:AbortSignal.timeout(ms)})
+      break
+    }catch(e){
+      if(observe&&!i&&e.name==='TimeoutError')continue
+      throw Error('一致性接口 '+path+' '+(i+1)+' 次 × '+ms+'ms '+e.message,{cause:e})
+    }
+  }
   if(!r.ok)throw Error('多数派不可用或存储拒绝请求 '+r.status)
   const value=await r.json()
   insist(!value.error,'一致性服务不可用')
@@ -153,5 +165,5 @@ export async function report(){
   const races=regional?members.flatMap(k=>data['shop/races/'+k]?.rows||[]).sort((a,b)=>b.at-a.at):undefined
   const available=regional?nodes.filter(n=>n.up&&n.serving).length>=2:!!leader?.up&&leader.serving&&leader.epoch===h.epoch
   return {now,races,hosts:gatewayIDs.length===3,gateway:gatewaySummary(data,now,process.env.XLX_VIP),leader:h.id,term:h.term,epoch:h.epoch,seq:h.seq,orders:h.orders,events:h.events,at:h.at,
-    feed:h.feed,bytes:h.bytes,hash:h.hash.slice(0,12),nodes,active:available}
+    archive:regional?data['shop/archive']:undefined,feed:h.feed,bytes:h.bytes,hash:h.hash.slice(0,12),nodes,active:available}
 }

@@ -302,7 +302,18 @@ function find(db,k,id){
   check(x,'记录不存在，请刷新')
   return x
 }
+// The server marks a verified transaction view out of band. Neither JSON
+// imports nor an API payload can opt out of the full reconciliation.
+const projections=new WeakMap()
+export function tradeProjection(db,mode="orders"){projections.set(db,mode);return db}
+export function cloneTrade(db){const copy=structuredClone(db);return projections.has(db)?tradeProjection(copy,projections.get(db)):copy}
 export function change(db,a,trackFunds=false){
+  if(a.op==='storePay'&&projections.get(db)?.settle){
+    const selected=projections.get(db).settle
+    return fundChange(db,a,total,(work,action)=>settleStore(work,action,total,selected),'store')
+  }
+  if(a.op==='partner'&&a.action==='review'&&projections.get(db)?.review)return partnerChange(db,a,projections.get(db).review)
+  if(a.op==='funds'&&projections.get(db)?.journal)return fundChange(db,a,total,changeBusiness,projections.get(db))
   if(a.op==='schedule'){
     const draft=structuredClone(db)
     scheduleChange(draft,a,changeCore,total)
@@ -323,7 +334,7 @@ export function change(db,a,trackFunds=false){
     check(!a.wh&&!a.p?.wh||(!a.wh||a.wh===1)&&(!a.p?.wh||a.p.wh===1),'请先设置仓库')
     return performChange(db,a,trackFunds)
   }
-  const draft=structuredClone(db)
+  const draft=cloneTrade(db)
   const result=a.op==='network'?networkChange(draft,a):performChange(draft,a,trackFunds)
   auditNetwork(draft)
   Object.assign(db,draft)
@@ -338,7 +349,7 @@ function performChange(db,a,trackFunds){
     const o=lookup(db.orders,a.id)
     check(!o?.deal&&!db.deals?.links.some(l=>l.order===a.id),'该单关联营销记录，请保留原单，按流程取消或售后')
   }
-  const result=a.op==='funds'||db.funds||trackFunds||a.fundAccount?fundChange(db,a,total,changeBusiness):changeBusiness(db,a)
+  const result=a.op==='funds'||db.funds||trackFunds||a.fundAccount?fundChange(db,a,total,changeBusiness,projections.get(db)):changeBusiness(db,a)
   syncRewards(db)
   return result
 }

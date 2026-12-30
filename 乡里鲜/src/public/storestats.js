@@ -13,10 +13,11 @@ export const targetsText=t=>'提货率 ≥ '+t.pickup+'% · 售后率 ≤ '+t.af
 export const policyText=p=>'佣金 '+p.rate/100+'% · 提货费 '+amt(p.piece)+'/单位 · '+termLabel(p.term)
 const inRange=(d,range)=>range&&d>=range[0]&&d<=range[1]
 const settled=o=>o.status==='done'||o.status==='refund'
-function facts(db,end,day,clock){
+function facts(db,end,day,clock,compact=false){
   const groups=new Set((db.campaigns||[]).filter(g=>g.result==='won').map(g=>g.id))
   const runs=new Map((db.pickup?.runs||[]).map(r=>[r.order,r]))
   const first=new Map(),visits=new Map(),events=[]
+  function* stream(collect){
   for(const o of db.orders){
     if(o.date>end||o.campaign&&!groups.has(o.campaign)||!['paid','packed','refund','done'].includes(o.status))continue
     const done=o.status==='done',picked=done||o.status==='refund'&&!!o.earning?.length
@@ -25,19 +26,31 @@ function facts(db,end,day,clock){
     // 仅到店且到期才计未提。已核销后退款保留提货事实，退仓或报损计未提。
     const eligible=picked||!!state?.closed||o.status==='packed'&&!!o.arrived&&due
     const after=o.status==='refund'||o.returned>weightBack(o)||!!o.returns?.length||!!o.services?.length
-    events.push({o,done,picked,eligible,after})
+    if(!collect||!compact)yield {o,done,picked,eligible,after}
+    if(!collect)continue
     if(done&&o.customerId&&o.date<=day){
+      if(db.historyFor){
+        const key=o.store+'/'+o.customerId
+        if(!visits.has(key)){
+          const item=db.historyFor(o);first.set(o.customerId,item.first);visits.set(key,item.days)
+        }
+        continue
+      }
       const prev=first.get(o.customerId)
       if(!prev||o.date<prev.date||o.date===prev.date&&o.id<prev.id)first.set(o.customerId,o)
       const key=o.store+'/'+o.customerId
       if(!visits.has(key))visits.set(key,new Set())
-      visits.get(key).add(o.date)
+      const set=visits.get(key)
+      set.add(o.date)
+      if(set.size>2)set.delete([...set].sort()[2])
     }
   }
-  return {events,first,visits}
+  }
+  for(const event of stream(true))events.push(event)
+  return {events:compact?{[Symbol.iterator]:()=>stream(false)}:events,first,visits,compact}
 }
 function period(stores,range,lines,data,day){
-  const groups=groupRows(lines.filter(l=>inRange(l.date,range)),'store')
+  const groups=lines instanceof Map?lines:groupRows(lines.filter(l=>inRange(l.date,range)),'store')
   const rows=new Map(stores.map(s=>{
     const {lines:ignored,...amounts}=groups.get(s.id)||summarize([])
     return [s.id,{...amounts,orders:0,done:0,newPeople:0,repeat:0,eligible:0,picked:0,after:0,closed:0,people:new Set(),details:[]}]
@@ -54,10 +67,10 @@ function period(stores,range,lines,data,day){
       row.done++
       if(o.customerId&&o.date<=day){
         row.people.add(o.customerId)
-        if(data.first.get(o.customerId)===o)row.newPeople++
+        if(data.first.get(o.customerId)?.id===o.id)row.newPeople++
       }
     }
-    row.details.push({o,after,eligible,picked})
+    if(!data.compact||row.details.length<24)row.details.push({o,after,eligible,picked})
   }
   for(const [id,row] of rows){
     for(const customer of row.people){
@@ -91,14 +104,15 @@ export function assess(now,before,t,enabled=true){
   if(!now.buyers||!now.eligible)reasons.push('核对退款和履约情况，暂缺有效顾客或提货样本。')
   return reasons.length?{grade:grades[2],reasons}:{grade:grades[1],reasons:['净利润为正，净利率和服务指标达标。可优先续约，复核高峰期承接能力。']}
 }
-export function storeReport(db,from,to,only=0,at=new Date()){
+export function storeReport(db,from,to,only=0,at=new Date(),summary){
   if(!valid(from)||!valid(to)||from>to)throw Error('请核对经营日期')
   const day=dateStr(at),clock=new Date(+at+28800000).toISOString().slice(0,16)
   const prev=previousRange(from,to),stores=db.stores.filter(s=>!only||s.id===only)
   // 必须先对全账本统一分摊，之后才筛门店、周期及权限。
-  const lines=buildLedger(db),data=facts(db,to,day,clock)
-  const current=period(stores,[from,to],lines,data,day),prior=period(stores,prev,lines,data,day)
-  const accounts=new Map(storeLedger(db,total,only,day).map(a=>[a.id,a]))
+  const lines=summary?null:buildLedger(db),data=facts(db,to,day,clock,!!summary)
+  const select=k=>summary?new Map(summary.rows.map(r=>[r.key,{id:r.key,...r[k]}])):lines
+  const current=period(stores,[from,to],select('now'),data,day),prior=period(stores,prev,select('before'),data,day)
+  const accounts=new Map((db.feeAccounts||storeLedger(db,total,only,day,!!summary)).map(a=>[a.id,a]))
   const rows=stores.map(s=>{
     const now=current.rows.get(s.id),before=prev?prior.rows.get(s.id):null
     const targets=effective(db,s.id,to>day?day:to)?.targets||standard

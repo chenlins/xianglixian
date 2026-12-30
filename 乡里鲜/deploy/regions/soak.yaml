@@ -1,0 +1,9 @@
+# Only attached to temporary 32186 soak projects. Keep the normal guest unchanged.
+x-soak: &soak
+  command: ["sh", "/opt/soak.sh", "soak"]
+  volumes:
+    - ./deploy/vm/launch.sh:/opt/soak.sh:ro
+services:
+  vma: *soak
+  vmb: *soak
+  vmc: *soak

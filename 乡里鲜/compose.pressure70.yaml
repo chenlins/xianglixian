@@ -1,0 +1,104 @@
+name: xlx-frozen70
+services:
+  xlxa:
+    image: xlx-region-node:7.0
+    init: true
+    environment:
+      XLX_MEMBER: a
+      XLX_MESH_KEY: ${XLX_LAB_TOKEN:?isolated test key required}
+      XLX_HOST_MODE: "1"
+      XLX_REGION: "1"
+      XLX_MESH_PUBLIC: "33186"
+      XLX_HOST_IP: 10.205.11.11
+      XLX_ENGINE_ID: ${XLX_LAB_ENGINE:?local docker required}
+      XLX_ENGINE_VERSION: ${XLX_LAB_VERSION:?local docker required}
+    networks:
+      sample:
+        ipv4_address: 10.205.11.11
+    volumes: [a_data:/state]
+    ports:
+      - "127.0.0.1:33186:29186"
+      - "127.0.0.1:33187:29187"
+      - "127.0.0.1:33188:29188"
+      - "127.0.0.1:33189:29189"
+      - "127.0.0.1:33190:29190"
+  gatea:
+    image: xlx-region-gateway:7.0
+    init: true
+    cap_drop: [ALL]
+    network_mode: service:xlxa
+    environment:
+      XLX_GATEWAY: g1
+      XLX_MESH_KEY: ${XLX_LAB_TOKEN:?isolated test key required}
+      XLX_REGION: "1"
+  xlxb:
+    image: xlx-region-node:7.0
+    init: true
+    environment:
+      XLX_MEMBER: b
+      XLX_MESH_KEY: ${XLX_LAB_TOKEN:?isolated test key required}
+      XLX_HOST_MODE: "1"
+      XLX_REGION: "1"
+      XLX_MESH_PUBLIC: "33286"
+      XLX_HOST_IP: 10.205.12.11
+      XLX_ENGINE_ID: ${XLX_LAB_ENGINE:?local docker required}
+      XLX_ENGINE_VERSION: ${XLX_LAB_VERSION:?local docker required}
+    networks:
+      sample:
+        ipv4_address: 10.205.12.11
+    volumes: [b_data:/state]
+    ports:
+      - "127.0.0.1:33286:29186"
+      - "127.0.0.1:33287:29187"
+      - "127.0.0.1:33288:29188"
+      - "127.0.0.1:33289:29189"
+      - "127.0.0.1:33290:29190"
+  gateb:
+    image: xlx-region-gateway:7.0
+    init: true
+    cap_drop: [ALL]
+    network_mode: service:xlxb
+    environment:
+      XLX_GATEWAY: g2
+      XLX_MESH_KEY: ${XLX_LAB_TOKEN:?isolated test key required}
+      XLX_REGION: "1"
+  xlxc:
+    image: xlx-region-node:7.0
+    init: true
+    environment:
+      XLX_MEMBER: c
+      XLX_MESH_KEY: ${XLX_LAB_TOKEN:?isolated test key required}
+      XLX_HOST_MODE: "1"
+      XLX_REGION: "1"
+      XLX_MESH_PUBLIC: "33386"
+      XLX_HOST_IP: 10.205.13.11
+      XLX_ENGINE_ID: ${XLX_LAB_ENGINE:?local docker required}
+      XLX_ENGINE_VERSION: ${XLX_LAB_VERSION:?local docker required}
+    networks:
+      sample:
+        ipv4_address: 10.205.13.11
+    volumes: [c_data:/state]
+    ports:
+      - "127.0.0.1:33386:29186"
+      - "127.0.0.1:33387:29187"
+      - "127.0.0.1:33388:29188"
+      - "127.0.0.1:33389:29189"
+      - "127.0.0.1:33390:29190"
+  gatec:
+    image: xlx-region-gateway:7.0
+    init: true
+    cap_drop: [ALL]
+    network_mode: service:xlxc
+    environment:
+      XLX_GATEWAY: g3
+      XLX_MESH_KEY: ${XLX_LAB_TOKEN:?isolated test key required}
+      XLX_REGION: "1"
+networks:
+  sample:
+    ipam:
+      config:
+        - subnet: 10.205.0.0/16
+volumes:
+  a_data:
+  b_data:
+  c_data:

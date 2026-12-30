@@ -44,11 +44,16 @@ function panel(title,body,submit,save='保存',extra='',wide=false){
   if(!drawer.open)drawer.showModal()
 }
 function ask(title,text,fn){panel(title,'<p>'+text+'</p>',fn,'确认')}
+let orderPage=1
 async function sync(a){
   if(busy)return
   busy=true
   try{
-    const data=a?await post(path,{...a,rev}):await (await fetch(path)).json()
+    let data=a?await post(path,{...a,rev}):null
+    if(!data||data.refresh){
+      const reply=await (await fetch(path+'?part='+orderPage)).json()
+      data={...reply,paymentPending:data?.paymentPending}
+    }
     if(data.error||!data.work)throw Error(data.error||'无法载入数据')
     db=data.work;db.companyName=data.company?.name;rev=data.rev
     if(a){drawer.close();msg(data.paymentPending?'微信退款已提交，请勿另行转账':'已保存')}
@@ -72,6 +77,7 @@ function render(){
   <main><header><div class="xlWorkHead">${btn('menu',I('PanelLeft',18),'mini')}<small title="${h(scope)}">${h(scope)}</small></div>
   <div class="row"><span>${h(db.companyName||"")} · ${tag(book)}</span>${profile()}</div></header>
   <div class="workspace"><div class="pagehead"><h1>${title()}</h1><div class="actions" id="${mount||'xlActions'}">
+  ${db.window&&['orders','after','dispatch','groups','fleet','payout','late'].includes(page)?(orderPage>1?btn('olderBack','上一页'):'')+'订单第 '+orderPage+' 页 · 每页 100 笔'+(db.window.more?btn('olderMore','下一页'):''):''}
   ${btn('refresh',I('RefreshCw',16)+'刷新','')}${can(page,'c')?btn('add',I('Plus',16)+create[page],'primary'):''}
   ${page==='cash'&&can('transfer','u')?btn('transfer','账户转账','primary'):''}</div></div><div id="view"></div></div></main>`
   if(!page){$('#view').innerHTML='<section class="blank">当前角色在指定门店没有可用功能，请联系店主。</section>';return}
@@ -263,6 +269,9 @@ document.addEventListener('click',e=>{
   if(key==='close')return drawer.close()
   if(key==='go'){e.preventDefault();return go(arg||btn.dataset.page)}
   if(key==='menu')return document.body.classList.toggle(matchMedia('(max-width:850px)').matches?'mobile':'collapse')
+  if(key==='olderBack'||key==='olderMore'){
+    orderPage=Math.max(1,orderPage+(key==='olderMore'?1:-1));return sync()
+  }
   if(key==='refresh')return sync()
   if(key==='reset')return go(page)
   if(key==='prev'||key==='next'){offset+=key==='prev'?-30:30;return grid()}

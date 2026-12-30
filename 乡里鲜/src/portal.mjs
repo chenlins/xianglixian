@@ -14,7 +14,7 @@ import {webDeadline,campaign,checkJoin,progress,counts,phase,phases,groupStatus,
 import {performance} from './public/storestats.js'
 import {storeStatement} from './public/storefees.js'
 import {randomInt,randomBytes,createHash} from 'node:crypto'
-import {change,dateStr,shift,lookup,total,valid,mobileKey} from './public/domain.js'
+import {change,cloneTrade,dateStr,shift,lookup,total,valid,mobileKey} from './public/domain.js'
 import {bookedSupply,balanceRows,lineValue,quote,plus} from './public/stock.js'
 import {saleQty,saleUnit,countable,stockQty,capacity,unitBreakdown} from './public/packs.js'
 import {remainingLines,originalLines} from './public/returns.js'
@@ -26,7 +26,7 @@ import {planSupplies,supplyValues,usageRows} from './public/materials.js'
 
 const check=(ok,message,status=400)=>{if(!ok)throw Object.assign(Error(message),{status})}
 const now=()=>new Date().toISOString()
-const digest=s=>createHash('sha256').update(s).digest('hex')
+export const digest=s=>createHash('sha256').update(s).digest('hex')
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(x)
 const locationOf=(b,id)=>{
   const p=b.routing?.points.find(x=>x.id===id)
@@ -186,10 +186,10 @@ function shopGroups(db,id){
       detail:g.result?lines:'本店已收款 '+m.orders.length+' 单 · '+g.end.replace('T',' ')+' 截单'}
   })
 }
-function codeFor(db){
+function codeFor(db,usedElsewhere){
   const used=new Set(db.orders.filter(o=>o.web&&!['done','refund','cancel'].includes(o.status)).map(o=>o.web.code))
   let code
-  do{code=String(randomInt(100000,1000000))}while(used.has(code))
+  do{code=String(randomInt(100000,1000000))}while(used.has(code)||usedElsewhere?.(code))
   return code
 }
 function summary(o){
@@ -204,14 +204,14 @@ function summary(o){
 }
 const newTicket=()=>randomBytes(24).toString('base64url')
 const ticket=(book,o)=>o.web?.ticket?'XLX1:'+(book.startsWith('demo')?'D':'L')+':'+o.web.ticket:null
-export function generatePeriods(db,day=dateStr()){
+export function generatePeriods(db,day=dateStr(),usedElsewhere){
   // 每期独立预演。某个门店缺耗材时，保留其原定期次，其他门店继续出单。
   for(let n=0;n<30;n++){
     const task=nextDue(db,day)
     if(!task)break
     const draft=structuredClone(db)
     try{
-      issueOne(draft,task,{allocate,save:savePeriod,identity:(b,s)=>({owner:s.owner,phone:s.hash,created:now(),nonce:randomUUID(),ticket:newTicket(),code:codeFor(b)})},day)
+      issueOne(draft,task,{allocate,save:savePeriod,identity:(b,s)=>({owner:s.owner,phone:s.hash,created:now(),nonce:randomUUID(),ticket:newTicket(),code:codeFor(b,usedElsewhere)})},day)
       Object.assign(db,draft)
     }catch(e){
       const x=lookup(db.family.subs,task.sub).slots[task.no-1]
@@ -234,7 +234,7 @@ export function ownerFor(token){
   check(uuid(token),'请重新打开用户端',401)
   return digest(token)
 }
-function customer(db,a,miniBook,support,book,rev){
+function customer(db,a,miniBook,support,book,rev,usedElsewhere){
   const owner=ownerFor(a.token)
   const mine=()=>db.orders.filter(o=>o.web?.owner===owner&&o.web.phone===digest(o.phone))
   const entry=db.channels?.find(c=>c.id===a.attribution&&channelOpen(db,c))
@@ -308,7 +308,7 @@ function customer(db,a,miniBook,support,book,rev){
   if(g)checkJoin(db,g,a,phone,owner)
   const p={status:'unpaid',origin:entry?.id,customer:a.name,phone,community:a.community,store:a.store,date:a.date,
     note:((miniBook?'微信预订 · ':'用户端预订 · ')+(a.note||'')).trim(),lines:allocate(db,a,g)}
-  const draft=g||a.ticketId||a.bundleId||a.invite?structuredClone(db):db
+  const draft=g||a.ticketId||a.bundleId||a.invite?cloneTrade(db):db
   change(draft,{op:'save',k:'orders',p})
   const o=draft.orders[0]
   applyOffer(db,o,a,{owner,mobile:phone,phone:digest(phone),customerId:o.customerId})
@@ -321,7 +321,7 @@ function customer(db,a,miniBook,support,book,rev){
     auditNetwork(draft)
   }
   if(draft!==db)Object.assign(db,draft)
-  o.web={owner,...(entry?{promo:entry.id}:{}),phone:digest(phone),nonce:a.nonce,created:now(),code:codeFor(db),...(miniBook?{ticket:newTicket()}:{})}
+  o.web={owner,...(entry?{promo:entry.id}:{}),phone:digest(phone),nonce:a.nonce,created:now(),code:codeFor(db,usedElsewhere),...(miniBook?{ticket:newTicket()}:{})}
   if(!g&&process.env.XLX_REGION==='1'&&process.env.XLX_MESH_NODE==='1'&&
       (o.lines.some(l=>l.lot)||usageRows(o).length)){
     o.holdUntil=webDeadline(o.web.created)
@@ -342,7 +342,7 @@ function checkAttempt(key,valid){
   if(!valid){item.hits++;failures.set(key,item)}
   return valid
 }
-function shop(db,id,a,keyFor,rev,support){
+function shop(db,id,a,keyFor,rev,support,statement){
   const list=stores(db)
   if(a.op==='points')return {data:{stores:list}}
   const point=lookup(list,a.store)
@@ -355,9 +355,9 @@ function shop(db,id,a,keyFor,rev,support){
     return {data:{code:x.code}}
   }
   if(a.op==='performance')return {data:{report:performance(db,point.id,a.days)}}
-  if(a.op==='earnings')return {data:{statement:storeStatement(db,total,point.id),today:dateStr()}}
+  if(a.op==='earnings')return {data:{statement:statement?statement():storeStatement(db,total,point.id),today:dateStr()}}
   const orders=db.orders.filter(o=>winning(db,o)&&o.store===a.store&&['paid','packed','done'].includes(o.status))
-  const info=()=>({store:point,today:dateStr(),campaigns:shopGroups(db,a.store),orders:orders.map(o=>({...forStore(o),...caption(db,o)}))})
+  const info=()=>({store:point,today:dateStr(),...(db.counterPage?{historyPage:db.counterPage}:{}),campaigns:shopGroups(db,a.store),orders:orders.map(o=>({...forStore(o),...caption(db,o)}))})
   if(a.op==='list')return {data:info()}
   const blocked=support?.blocked(id)||new Set()
   for(const x of db.losses||[])if(lossHold(db,x.order))blocked.add(x.order)
@@ -435,9 +435,9 @@ function shop(db,id,a,keyFor,rev,support){
   }
   return {data:{...info(),orders:orders.map(x=>{const o=lookup(db.orders,x.id);return {...forStore(o),...caption(db,o)}})},changed:true}
 }
-export function portal(db,role,id,a,keyFor,rev,mini=false,support){
+export function portal(db,role,id,a,keyFor,rev,mini=false,support,usedElsewhere,statement){
   if(support&&a.op==='apply')check(a.rev===rev,'订单有更新，请刷新并重新核对',409)
-  const result=role==='customer'?customer(db,a,mini?id:null,support,id,rev):shop(db,id,a,keyFor,rev,support)
+  const result=role==='customer'?customer(db,a,mini?id:null,support,id,rev,usedElsewhere):shop(db,id,a,keyFor,rev,support,statement)
   if(support&&result.data.orders){
     support.decorate(id,role,result.data)
     const orders=new Map(db.orders.map(o=>[o.id,o]))
@@ -507,7 +507,7 @@ export function portal(db,role,id,a,keyFor,rev,mini=false,support){
   return result
 }
 // 分货撤回、商品变更时必须重新清点。撤销提货时换码，避免复用旧凭据。
-export function reconcile(db,before){
+export function reconcile(db,before,usedElsewhere){
   for(const o of db.orders){
     const prior=before.get(o.id)
     if(!prior)continue
@@ -517,7 +517,7 @@ export function reconcile(db,before){
     if(o.web?.ticket&&(changed||prior.status==='done'&&o.status==='packed'||prior.status==='packed'&&o.status==='paid'||prior.store!==o.store||prior.date!==o.date)){
       o.web={...o.web,ticket:newTicket()}
     }
-    if(o.web&&o.status==='packed'&&(prior.status!==o.status||changed))o.web={...o.web,code:codeFor(db)}
+    if(o.web&&o.status==='packed'&&(prior.status!==o.status||changed))o.web={...o.web,code:codeFor(db,usedElsewhere)}
   }
 }
 export function previous(db){

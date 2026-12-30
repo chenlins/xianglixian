@@ -278,17 +278,20 @@ function funding(o){
   return {...o,schedule:schedule.filter(s=>s.amount),paid,actual,due,reserved,applied,prepaid,used,claims:sum(o.payments.filter(e=>e.kind==='claim'),x=>x.amount),prepayLimit,capacity,cash:sum(o.payments,cashOf),outgoing:[],balance:0,availableCredit:0}
 }
 // 留款按供应商隔离，抵扣先用最早留存的金额，逐笔记录来源。退回余额只走来源单。
-function distributeCredit(orders,captureId){
+function distributeCredit(orders,captureId,window){
   const entries=orders.flatMap(o=>o.payments.filter(x=>creditOf(x)).map(x=>({o,x}))).sort((a,b)=>a.x.id-b.x.id)
   const pools=new Map()
   for(const {o,x} of entries){
     if(!pools.has(o.supplier))pools.set(o.supplier,[])
     const pool=pools.get(o.supplier)
     if(x.kind==='hold'){
-      pool.push({o,x,left:-x.amount})
-      o.balance-=x.amount
+      const left=-x.amount-(window?.spent[x.id]||0)
+      check(left>=0,'留款来源金额不足')
+      pool.push({o,x,left})
+      o.balance+=left
       continue
     }
+    if(window&&x.id<=window.seq)continue
     const links=[]
     let need=Math.abs(x.amount)
     for(const source of pool){
@@ -311,9 +314,9 @@ function distributeCredit(orders,captureId){
   for(const o of orders)o.availableCredit=totals.get(o.supplier)-o.balance
   return orders
 }
-function purchaseStats(db,captureId=0){
+function purchaseStats(db,captureId=0,independent=false){
   const byLot=new Map()
-  for(const m of db.movements)if(m.type==='sendback'){
+  for(const m of db.poWindow?.returns||db.movements)if(m.type==='sendback'){
     if(!byLot.has(m.lot))byLot.set(m.lot,[])
     byLot.get(m.lot).push(m)
   }
@@ -344,7 +347,9 @@ function purchaseStats(db,captureId=0){
     const transit=sum(lines,l=>lineValue(l.cost,l.open))
     return funding({...o,lines,ledger,ordered,transit,status,active:pending&&!o.closed})
   })
-  return distributeCredit(orders,captureId)
+  if(independent)return orders
+  if(db.poWindow)for(const o of orders)o.outgoing=[...(db.poWindow.outgoing[o.id]||[])]
+  return distributeCredit(orders,captureId,db.poWindow)
 }
 function incoming(db){
   const result=new Map()
@@ -618,7 +623,7 @@ function supplierTotals(orders){
   }
   return [...map.values()].sort((a,b)=>b.due-a.due||b.balance-a.balance)
 }
-function supplierStatement(orders,id){
+function supplierStatement(orders,id,sourceNo){
   const rows=[],byId=new Map(orders.map(o=>[o.id,o]))
   for(const o of orders.filter(o=>o.supplier===id)){
     for(const e of o.ledger)rows.push({id:e.id,po:o.id,date:e.date,type:e.type,lot:e.lot,cost:e.amount,cash:0,credit:0})
@@ -627,7 +632,7 @@ function supplierStatement(orders,id){
       if(offset)rows.push({id:Math.max(...r.items.map(x=>x.lot))+.5,po:o.id,date:r.date,type:'验收抵扣',applied:offset,cost:0,cash:0,credit:0,note:'验收 #'+r.id})
     }
     for(const x of o.payments)rows.push({id:x.id,po:o.id,date:x.date,type:payName(x),claim:x.kind==='claim'?x.amount:0,batch:x.batch,cost:0,cash:cashOf(x),credit:creditOf(x),
-      method:x.method,ref:x.ref,note:x.note,source:x.links?.map(l=>poNo(byId.get(l.order))+' '+(l.amount/100).toFixed(2)).join('、')})
+      method:x.method,ref:x.ref,note:x.note,source:x.links?.map(l=>(sourceNo?sourceNo(l.order):poNo(byId.get(l.order)))+' '+(l.amount/100).toFixed(2)).join('、')})
   }
   let balance=0
   return rows.sort((a,b)=>a.id-b.id).map(r=>({...r,balance:balance+=r.credit}))

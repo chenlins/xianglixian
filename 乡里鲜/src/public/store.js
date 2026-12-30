@@ -27,10 +27,10 @@ async function init(){
   if(!creds)return login()
   await load(true)
 }
-async function load(force=false){
+async function load(force=false,historyPage=d?.historyPage?.number||1){
   if(!creds)return
   try{
-    const next=await call('list')
+    const next=await call('list',{historyPage})
     if(panel.open)return
     if(force||d?.arrivalVersion!==next.arrivalVersion||d?.rev!==next.rev||d?.today!==next.today||JSON.stringify(d?.campaigns)!==JSON.stringify(next.campaigns)){
       if(!date)date=next.today
@@ -67,6 +67,7 @@ function render(){
     ${d.lateDone?.length?`<details class="ltFinished"><summary>近期退仓和报损结果</summary>${d.lateDone.map(r=>`<p>${r.no} · ${r.mode} · ${r.status}</p>`).join('')}</details>`:''}
     ${d.campaigns?.length?`<section class="campaigns"><h2>本店团购</h2>${d.campaigns.map(g=>`<article><div><b>${h(g.title)} · ${g.status}</b>
       <p>${g.pickup} 起提货　${g.state}</p><small>${h(g.detail)}</small></div></article>`).join('')}</section>`:''}
+    ${d.historyPage?.pages>1?`<div class="tools">${d.historyPage.number>1?btn('history:'+(d.historyPage.number-1),'上一页','outline'):''} 已提货历史 ${d.historyPage.number}/${d.historyPage.pages} 页 · 共 ${d.historyPage.count} 笔 ${d.historyPage.number<d.historyPage.pages?btn('history:'+(d.historyPage.number+1),'下一页','outline'):''}</div><small>未提货单持续显示。日期、搜索和清点按当前页筛选，历史结算请看佣金与对账。</small>`:''}
     <div class="dates">
       ${btn('today','今天',date===d.today?'tinted':'')}${btn('all','全部日期',date==='all'?'tinted':'')}
       <input aria-label="交付日期" type="date" id="date" value="${date==='all'?'':date}">
@@ -173,15 +174,17 @@ async function storePerformance(days){
     ${r.notices.map(x=>`<p><b>${x.date} · 合作反馈</b><br>${h(x.message)}</p>`).join('')}</div>`,
     btn('performance:'+days,'刷新','outline')+btn('earnings','佣金与对账','solid'))
 }
-async function earnings(mode='orders'){
+async function earnings(mode='orders',offset='0',version){
   const auth=creds
   let response
-  try{response=await call('earnings')}catch(e){
+  try{response=await call('earnings',{feeMode:mode,feeOffset:+offset,...(version?{feeRev:+version}:{})})}catch(e){
     if([401,403].includes(e.status)){offline();await init()}
     throw e
   }
   if(!auth||auth!==creds)return
-  const a=response.statement
+  const a=response.statement,p=a.page
+  const pageLink=(n,text)=>btn('earnings:'+mode+':'+n+':'+a.rev,text,'outline')
+  const pages=p?`<div class="tools">${p.start?pageLink(p.start-p.size,'上一页'):''}<small>共 ${p.count} 笔 · 第 ${1+Math.floor(p.start/p.size)} 页</small>${p.start+p.size<p.count?pageLink(p.start+p.size,'下一页'):''}</div>`:''
   const totals=[['累计佣金',a.commission],['累计提货费',a.pickup],['已实收',a.paid],['待结金额',a.due],['售后待扣回',a.credit],['抵扣后应收',a.netDue]]
   const lines=mode==='orders'?a.rows.slice().sort((x,y)=>Number(!!y.remaining)-Number(!!x.remaining)||y.day.localeCompare(x.day)).map(r=>`<details class="feeCard">
     <summary><b>${h(r.no)}</b> · ${r.remaining<0?'待扣回 '+money(-r.remaining):r.remaining?'待结 '+money(r.remaining):'已结清'}
@@ -197,7 +200,7 @@ async function earnings(mode='orders'){
     <p>逾期 ${money(a.late)}　今日到期 ${money(a.now)}　未来 3 天 ${money(a.soon)}</p>
     <p>已核销订单按下单时的约定计费，多付款从下次结算扣回。点击单号查看明细。</p>
     <div class="tools">${btn('earnings:orders','订单明细',mode==='orders'?'solid':'outline')}${btn('earnings:bills','结算记录',mode==='bills'?'solid':'outline')}</div>
-    ${lines.join('')||'<p>本店暂无相关记录。</p>'}</div>`,btn('earnings:'+mode,'刷新','outline')+btn('print','打印对账','solid'))
+    ${pages}${lines.join('')||'<p>本店暂无相关记录。</p>'}</div>`,btn('earnings:'+mode,'刷新','outline')+btn('print',p?'打印本页':'打印对账','solid'))
 }
 function lateForm(o){
   const p=o.pickup
@@ -221,7 +224,7 @@ function lateForm(o){
     $('#lateReturn').hidden=select.value!=='returning'
   }
 }
-async function click(act,x){
+async function click(act,x,offset,version){
   if(act==='promo'){
     const item=d.promos.find(p=>p.id===+x),result=await call('promoImage',{id:+x})
     return show('本店推广码',`<div class="promoCard"><h3>${h(item.name)}</h3><img alt="门店推广码" src="${h(result.png)}"><p>本机测试码，仅限电脑试用或在已连接的小程序内扫描。请勿作为提货码。</p><a href="${h(result.link)}" target="_blank" rel="noopener">打开顾客端 ↗</a></div>`,`<a class="solid" download="乡里鲜-${item.code}.png" href="${h(result.png)}">下载测试码</a>`)
@@ -239,8 +242,9 @@ async function click(act,x){
     return show('配送单 '+r.key,`<p>${r.no} · ${h(r.title)} · ${r.state}</p>`+r.ids.map(id=>`<div class="block">${info(order(id))}${supportBox(order(id),true)}</div>`).join(''),btn('close','关闭','outline wide'))
   }
   if(act==='performance')return storePerformance(+x)
-  if(act==='earnings')return earnings(x)
+  if(act==='earnings')return earnings(x,offset,version)
   const id=+x
+  if(act==='history'){date='all';return load(true,+x)}
   if(act==='refresh'){await load(true);return toast('已刷新')}
   if(act==='exit'){if(creds?.staffToken)await call('staffLogout').catch(()=>{});offline();login();return init()}
   if(act==='filter'){filter=x;return render()}

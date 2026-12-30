@@ -48,3 +48,14 @@
 .siteTotal strong{color:#174f40;font-size:23px;letter-spacing:-.4px}
 .siteTotal b{float:right;margin-top:7px}
 @media(min-width:1141px) and (max-width:1320px){.siteStats{padding:12px}.siteStats .ctNums{font-size:12px}}
+.xlDisks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+.xlDisk{background:#f6f9f6;border:1px solid #e1e9df;border-radius:12px;padding:15px;min-width:0}
+.xlDisk .ctNums{flex-wrap:wrap;gap:4px;line-height:1.55}
+.xlDisk .ctNums b{font-variant-numeric:tabular-nums}
+.xlSpace{height:5px;border-radius:6px;overflow:hidden;background:#dfeae5;margin:7px 0}
+.xlSpace i{display:block;background:#257966;height:100%;min-width:1px}
+.xlFault{font-size:12px;overflow-wrap:anywhere;color:#a34220}
+.xlHistory summary{cursor:pointer;font-weight:600;margin:14px 0;font-size:14px}
+.xlEvent{display:grid;grid-template-columns:1fr 1fr 1fr 1.7fr auto;gap:7px;padding:10px 0;border-top:1px solid #e3ebe6;font-size:13px;color:#54675d}
+.xlEvent strong{color:#216757}
+@media(max-width:1160px){.xlDisks{grid-template-columns:1fr}.xlEvent{grid-template-columns:1fr 1fr}}

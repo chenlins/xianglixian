@@ -21,6 +21,7 @@ export async function mountChannels(ctx){
   actions.innerHTML=cmd('refresh',icon('RefreshCw',16)+' 刷新',0,'')+cmd('csv',icon('Download',16)+' 导出',0,'')+cmd('new',icon('Plus',16)+' 新建渠道',0,'primary')
   if(session?.book!==book)session={book,kind:'',sort:'profit',open:false}
   const s=session
+  if(db.period)s.open=db.period.includeOpen
   let rows=[],list=[],data
   const yen=v=>v==null?'—':money(v,true)
   const stores=id=>db.stores.find(x=>x.id===id)?.name||'不限门店'
@@ -70,7 +71,7 @@ export async function mountChannels(ctx){
     <p>销售和利润按交付日、支出按记账日归集。默认计已完成及退款订单，已发生费用照计。勾选待提后与成本利润页核对。渠道支出仅分给同渠道，当天无对应订单仍计入。其他共同支出沿用利润分析分摊规则。修改客户来源会重算历史归属，不会变更收付款。</p></details>`
     pane.querySelector('#chKind').onchange=e=>{s.kind=e.target.value;paint()}
     pane.querySelector('#chSort').onchange=e=>{s.sort=e.target.value;paint()}
-    pane.querySelector('#chOpen').onchange=e=>{s.open=e.target.checked;paint()}
+    pane.querySelector('#chOpen').onchange=async e=>{try{const open=e.target.checked;if(db.period){const r=await fetch('/panel/'+book+'?'+new URLSearchParams({page:'channels',from,to,basis:open?'all':'closed'}));const x=await r.json();if(!r.ok||x.rev!==rev)throw Error('数据有变化，请刷新');db.period=x.db.period} s.open=open;paint()}catch(err){warn(err.message);paint()}}
   }
   async function refresh(){
     try{
@@ -104,7 +105,7 @@ export async function mountChannels(ctx){
       ${table(['日期','金额','备注','操作'],r.expenses.map(e=>`<tr><td>${e.date}</td><td>${yen(e.amount)}</td><td>${h(e.note)}</td><td><button type="button" class="link" data-act="editExpense" data-id="${e.id}">编辑</button></td></tr>`))}
       <h3>新增及购买客户 · ${r.people.length} 人</h3>
       ${table(['客户','建档','首次有效购买','截至期末'],r.people.map(c=>`<tr><td><button type="button" class="link" data-act="profile" data-id="${c.id}">${h(c.name)} · C${c.id}</button></td><td>${c.joined||'—'}</td><td>${c.first||'—'}</td><td>${c.repeat?'复购':'—'}</td></tr>`))}
-      <h3>交付及退款订单 · ${r.orderRows.length} 笔</h3>
+      <h3>交付及退款订单 · ${db.period?"预览 ":""}${r.orderRows.length} 笔${db.period?"（完整明细见订单页）":""}</h3>
       ${table(['订单','交付日','状态','计入销售'],r.orderRows.map(o=>`<tr><td><button type="button" class="link" data-act="detail" data-id="${o.id}">${no(o)}</button></td><td>${o.date}</td><td>${stages[o.status]}</td><td>${yen(s.open||o.status==='done'?total(o).net:0)}</td></tr>`))}`,null,'',r.id?(channelOpen(db,r)?cmd('qr','推广码',r.id,'primary'):'')+cmd('expense','记费用',r.id,'')+cmd('edit','编辑',r.id,''):'',true)
     for(const b of drawer.querySelectorAll('[data-ch]'))b.onclick=click
   }

@@ -17,6 +17,7 @@ const orderButton=id=>`<button type="button" class="link" data-act="detail" data
 const mark=s=>`<span class="badge ${s==='已签收'?'done':s==='有异常'?'refund':s==='待发车'?'paid':'packed'}">${s}</span>`
 const distance=r=>r.km===null?'里程待补':(r.road?'路程 ':'估算 ')+r.km.toFixed(2)+' km'
 let state={}
+export const routeQuery=book=>state.book===book?{routePage:state.number||1,routeFocus:state.focus||'',routeDay:state.day||''}:{}
 export function focusFleet(book,key){
   state={book,tab:'docs',day:'',checked:new Set([key]),focus:key}
 }
@@ -49,7 +50,8 @@ export function mountFleet(ctx){
   }
   function paint(){
     const list=all.filter(x=>!s.day||x.day===s.day)
-    const routes=trips.filter(t=>!s.day||t.start.slice(0,10)===s.day)
+    const history=db.routePage
+    const routes=trips.filter(t=>(!history||history.ids.includes(t.id))&&(!s.day||t.start.slice(0,10)===s.day))
     for(const k of s.checked)if(!list.find(r=>r.available&&r.key===k))s.checked.delete(k)
     const docMode=s.tab==='docs'
     actions.innerHTML='<button data-act="go" data-page="schedule">智能排车</button><button data-act="go" data-page="motor">车辆与结算</button><button data-act="go" data-page="drivers">司机与轨迹</button>'+btn('map','地图与路线','')+btn('locations','手工里程','')+btn('export','导出明细','')+btn('new','合并排车','primary')
@@ -73,14 +75,15 @@ export function mountFleet(ctx){
     view.innerHTML=`<section class="fleetDesk"><div class="bar"><div class="tabs">${btn('docs','配送单 '+list.length,docMode?'chosen':'')}${btn('trips','配送车次 '+routes.length,docMode?'':'chosen')}</div>
       <label class="fdDate">提货日<input type="date" value="${s.day}" id="fdDay"></label>${btn('all','全部日期')}
       ${docMode?btn('select','全选同日待排','right')+'<b id="fdPicked"></b>':''}</div>
-      ${docMode?`<div class="fdStrip">待排车 <b>${list.filter(d=>d.available).length} 单</b>　配送中 <b>${list.filter(d=>d.waiting.length).length} 单</b>　异常订单 <b>${sum(list,d=>d.live.filter(o=>blocked.has(o.id)).length)}</b></div>`:`<div class="fdStrip">待发车 <b>${routes.filter(t=>status(t)==='待发车').length} 趟</b>　已入账 <b>${num(sum(routes.filter(t=>t.sent),tripTotal))}</b></div>`}
+      ${docMode?`<div class="fdStrip">待排车 <b>${list.filter(d=>d.available).length} 单</b>　配送中 <b>${list.filter(d=>d.waiting.length).length} 单</b>　异常订单 <b>${sum(list,d=>d.live.filter(o=>blocked.has(o.id)).length)}</b></div>`:`<div class="fdStrip">待发车 <b>${routes.filter(t=>status(t)==='待发车').length} 趟</b>　${history?'本页已入账':'已入账'} <b>${num(sum(routes.filter(t=>t.sent),tripTotal))}</b></div>`}
       ${rows}
+      ${history?`<div class="fdStrip">历史车次共 ${history.count} 趟 · 第 ${history.number} / ${history.pages} 页　${history.number>1?btn('history:'+(history.number-1),'上一页'):''} ${history.number<history.pages?btn('history:'+(history.number+1),'下一页'):''}　待排、在途和关联单据另行载入</div>`:''}
       <p class="footnote">${docMode?'团购按门店生成配送单，开启地图后普通已收款订单也能排车。选同一提货日的单据合并排车，未配齐可先排车。':'发车后计入运输冷藏支出。点击车次查看装车清单、签收、异常与分摊。'}</p></section>`
     const picked=()=>{const n=document.querySelector('#fdPicked');if(n)n.textContent='已选 '+s.checked.size+' 单'}
     picked()
     view.onchange=e=>{
       const el=e.target
-      if(el.id==='fdDay'){s.day=el.value;s.checked.clear();paint()}
+      if(el.id==='fdDay'){s.day=el.value;s.checked.clear();s.number=1;if(db.routePage)return ctx.refreshWindow();paint()}
       if(el.classList.contains('fdSelect')){
         if(el.checked&&s.checked.size&&doc([...s.checked][0]).day!==doc(el.value).day){el.checked=false;return warn('同趟车请选择同一提货日')}
         if(el.checked)s.checked.add(el.value)
@@ -244,7 +247,8 @@ export function mountFleet(ctx){
     const [act,key]=el.dataset.fleet.split(':'),t=trip(key)
     if(act==='map')return ctx.go('maps')
     if(act==='locations')return locations()
-    if(act==='all'){s.day='';s.checked.clear();return paint()}
+    if(act==='history'){s.number=+key;return ctx.refreshWindow()}
+    if(act==='all'){s.day='';s.number=1;s.checked.clear();return db.routePage?ctx.refreshWindow():paint()}
     if(['docs','trips'].includes(act)){s.tab=act;return paint()}
     if(act==='select'){
       const day=s.day||doc([...s.checked][0])?.day||pending.map(d=>d.day).sort()[0]

@@ -1,3 +1,4 @@
+import {countOrders} from './book-rows.mjs'
 import {DatabaseSync,backup} from 'node:sqlite'
 import {createHash,randomUUID} from 'node:crypto'
 import {existsSync,renameSync,statSync,unlinkSync} from 'node:fs'
@@ -25,7 +26,7 @@ export function audit(dbFile){
       for(const row of stmt.iterate()){hash.update(encode(row)+'\n');rows++}
       tables[name]={rows,hash:hash.digest('hex')}
     }
-    const books=db.prepare("SELECT id,rev,json_array_length(body,'$.orders') AS orders FROM books ORDER BY id").all()
+    const books=db.prepare('SELECT id,rev,'+countOrders+' AS orders FROM books ORDER BY id').all()
     insist(books.some(x=>x.id==='demo')&&books.some(x=>x.id==='live'),'演练账本不完整')
     return {books,tables,hash:sha().update(encode([objects,tables])).digest('hex')}
   }finally{db.close()}

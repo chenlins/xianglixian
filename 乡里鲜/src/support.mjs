@@ -31,6 +31,7 @@ export function support(sql){
     );
     CREATE UNIQUE INDEX IF NOT EXISTS xl_open ON xl_requests(book,order_id,source) WHERE state IN ('open','working');
     CREATE INDEX IF NOT EXISTS xl_history ON xl_requests(book,order_id,source,created);
+    CREATE INDEX IF NOT EXISTS xl_recent_requests ON xl_requests(book,updated DESC,id DESC);
     CREATE INDEX IF NOT EXISTS xl_queue ON xl_requests(book,state,updated);
     CREATE TABLE IF NOT EXISTS xl_request_events (
       id INTEGER PRIMARY KEY, request INTEGER NOT NULL REFERENCES xl_requests(id) ON DELETE CASCADE,
@@ -43,6 +44,8 @@ export function support(sql){
   }
   const list=sql.prepare('SELECT id,order_id AS orderId,store_id AS store,source,reason,line,quantity,product,state,created,updated FROM xl_requests WHERE book=? ORDER BY updated DESC,id DESC')
   const history=sql.prepare('SELECT e.request,e.state,e.note,e.created,e.fulfilled FROM xl_request_events e JOIN xl_requests r ON r.id=e.request WHERE r.book=? ORDER BY e.id')
+  const picked=sql.prepare(list.sourceSQL.replace(' ORDER BY',' AND order_id IN (SELECT value FROM json_each(?)) ORDER BY'))
+  const eventsFor=sql.prepare(history.sourceSQL.replace(' ORDER BY',' AND r.order_id IN (SELECT value FROM json_each(?)) ORDER BY'))
   const insert=sql.prepare('INSERT INTO xl_requests(id,book,order_id,store_id,source,reason,line,quantity,product,state,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
   const update=sql.prepare('UPDATE xl_requests SET state=?,updated=? WHERE id=? AND book=?')
   const event=sql.prepare('INSERT INTO xl_request_events(request,state,note,created,fulfilled) VALUES(?,?,?,?,?)')
@@ -52,23 +55,26 @@ export function support(sql){
   const cache=new Map()
   const revision=sql.prepare('SELECT rev FROM books WHERE id=?')
   const cacheKey=book=>revision.get(book).rev
-  function rows(book){
+  function rows(book,ids){
+    if(ids&&!ids.length)return []
+    const subset=ids&&JSON.stringify([...new Set(ids)])
+
     const rev=cacheKey(book)
     const hit=cache.get(book)
-    if(hit&&hit.rev===rev)return hit.rows
+    if(!ids&&hit&&hit.rev===rev)return hit.rows
     const events=new Map()
-    for(const {request,...e} of history.all(book)){
+    for(const {request,...e} of (ids?eventsFor.all(book,subset):history.all(book))){
       if(!events.has(request))events.set(request,[])
       events.get(request).push({...e,label:states[e.state]})
     }
-    const rows=list.all(book).map(x=>{
+    const rows=(ids?picked.all(book,subset):list.all(book)).map(x=>{
       const log=events.get(x.id)||[]
       const handled=log.reduce((n,e)=>n+e.fulfilled,0)
       const tracked=x.source==='customer'&&x.reason!=='other'
       return {...x,qty:x.quantity/1000,kind:reasons[x.source][x.reason],label:states[x.state],active:active(x),
         events:log,handled:handled/1000,remaining:tracked?(x.quantity-handled)/1000:0}
     })
-    cache.set(book,{rev,rows})
+    if(!ids)cache.set(book,{rev,rows})
     return rows
   }
   function log(book,id,state,note,at=now(),fulfilled=0){
@@ -87,7 +93,8 @@ export function support(sql){
     log(book,id,'open',note,at)
   }
   function action(book,a,who='admin',o){
-    const r=rows(book).find(x=>x.id===a.requestId)
+    const target=sql.prepare('SELECT order_id FROM xl_requests WHERE book=? AND id=?').get(book,a.requestId)
+    const r=target&&rows(book,[target.order_id]).find(x=>x.id===a.requestId)
     check(r&&r.active,'申请已处理或不存在，请刷新')
     const next=a.state
     if(who==='admin'){
@@ -102,7 +109,7 @@ export function support(sql){
   }
   function decorate(book,role,data){
     if(!data.orders)return
-    const records=rows(book)
+    const records=rows(book,data.orders.map(o=>o.id))
     const groups=new Map()
     for(const r of records){
       const group=groups.get(r.orderId)||[]
@@ -120,7 +127,7 @@ export function support(sql){
       const paused=blocked(book)
       check(!a.ids.some(id=>paused.has(id)),'该单存在未解决的门店异常，请先处理')
     }
-    if(a.op==='delete'&&['orders','stores'].includes(a.k))check(!rows(book).some(r=>a.id===(a.k==='orders'?r.orderId:r.store)),'存在关联的售后或异常记录，不能删除')
+    if(a.op==='delete'&&['orders','stores'].includes(a.k))check(!sql.prepare('SELECT 1 FROM xl_requests WHERE book=? AND '+(a.k==='orders'?'order_id':'store_id')+'=? LIMIT 1').get(book,a.id),'存在关联的售后或异常记录，不能删除')
     if(a.op==='save'&&a.k==='orders'&&a.id)check(!busy.get(book,a.id,'customer')&&!busy.get(book,a.id,'store'),'请先处理原订单上的申请')
   }
   function onChange(book,db,a,old){
@@ -136,7 +143,7 @@ export function support(sql){
     const net=total(o).net-old.net
     const type=full?'全单退款':a.op==='lossBatch'?'联合货损处理':kinds[svc?.kind||event?.kind]
     const summary=type+(net?' · '+(net<0?'退回':'补收')+' ¥'+(Math.abs(net)/100).toFixed(2):' · 无补退')
-    for(const r of rows(book).filter(x=>x.orderId===o.id&&x.active)){
+    for(const r of rows(book,[o.id]).filter(x=>x.orderId===o.id&&x.active)){
       const at=now()
       if(r.source==='customer'){
         const need=Math.round(r.remaining*1000)
@@ -191,4 +198,17 @@ export function support(sql){
     }
   }
   return {rows,create,action,decorate,blocked,guard,onChange,restore,options,invalidate:book=>book===undefined?cache.clear():cache.delete(book)}
+}
+
+// Bounded request/event join in exactly the same order as rows().
+export function* requestStream(sql,book,ids,only,since){
+  if(only&&!only.length)return
+  const events=sql.prepare('SELECT state,note,created,fulfilled FROM xl_request_events WHERE request=? ORDER BY id')
+  for(const x of sql.prepare('SELECT id,order_id AS orderId,store_id AS store,source,reason,line,quantity,product,state,created,updated FROM xl_requests WHERE book=?'+(since?" AND (state IN ('open','working') OR updated>=?)":only?' AND id IN (SELECT value FROM json_each(?))':ids?' AND order_id IN (SELECT value FROM json_each(?))':'')+' ORDER BY updated DESC,id DESC').iterate(book,...(since?[since]:only||ids?[JSON.stringify(only||ids)]:[]))){
+    const log=events.all(x.id).map(e=>({...e,label:states[e.state]}))
+      const handled=log.reduce((n,e)=>n+e.fulfilled,0)
+      const tracked=x.source==='customer'&&x.reason!=='other'
+      yield {...x,qty:x.quantity/1000,kind:reasons[x.source][x.reason],label:states[x.state],active:active(x),
+        events:log,handled:handled/1000,remaining:tracked?(x.quantity-handled)/1000:0}
+  }
 }

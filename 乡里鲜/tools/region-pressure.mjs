@@ -17,12 +17,12 @@ function summary(samples,start){
 }
 // The endpoint, book, identities and private VM ports are deliberately fixed.
 // Never point an automated load test at the operator's own store.
-export async function pressure(lab,password){
-  assert.equal(lab.base,32186)
+export async function pressure(lab,password,setupPassword){
+  assert.equal(lab.base,lab.compare73?36186:lab.compare72?35186:lab.compare71?34186:lab.standalone70?33186:32186)
   assert.equal(lab.regional,true)
   let auth
   async function request(port,path,body,zone){
-    const start=performance.now(),origin='http://127.0.0.1:'+(lab.base+port)
+    const start=performance.now(),origin='http://127.0.0.1:'+(lab.standalone70?lab.port(port,zone):lab.base+port)
     try{
       const r=await fetch(origin+path,{method:body?'POST':'GET',headers:{origin,'content-type':'application/json',
         ...(auth&&port===0?{authorization:'Bearer '+auth}:{}),...(zone?{'x-xlx-zone':zone}:{})},
@@ -32,15 +32,27 @@ export async function pressure(lab,password){
       let data
       try{data=JSON.parse(text)}catch{data={error:'无有效内容 HTTP '+r.status};assert.ok(!r.ok)}
 
-      if(r.ok)assert.equal(h('site'),h('executor'))
-      return {ms:performance.now()-start,status:r.status,data,id:h('site'),batch:+h('batch'),conflicts:+h('conflicts')}
+      if(!r.ok)lab.failure?.({zone,op:body?.op||body?.action||path,nonce:body?.nonce,status:r.status,error:data.error,bytes:text.length,ms:Math.round(performance.now()-start)})
+      if(r.ok)assert.equal(lab.standalone70?zone||'a':h('site'),h('executor'))
+      return {ms:performance.now()-start,status:r.status,data,id:lab.standalone70?h('node'):h('site'),batch:+h('batch'),conflicts:+h('conflicts')}
     }catch(e){
       if(e.code==='ERR_ASSERTION')throw e
+      lab.failure?.({zone,op:body?.op||body?.action||path,nonce:body?.nonce,status:0,error:e.cause?.code||e.name,ms:Math.round(performance.now()-start)})
       return {ms:performance.now()-start,status:0,data:{error:e.name}}
     }
   }
   async function admin(path,body){
-    const r=await request(0,path,body)
+    let r=await request(0,path,body)
+    for(let i=0;lab.verify&&[0,502,503,504].includes(r.status)&&i<8;i++){
+      await new Promise(done=>setTimeout(done,4000))
+      await lab.waitReady()
+      if(body?.action==='setup'){
+        const check=await request(0,path,{action:'state'})
+        if(check.status!==200)continue
+        if(!check.data.setup)body={action:'login',login:'owner',password:setupPassword}
+      }
+      r=await request(0,path,body)
+    }
     assert.equal(r.status,200,r.data.error)
     return r.data
   }
@@ -48,9 +60,9 @@ export async function pressure(lab,password){
   assert.ok(initial.regions&&initial.mesh)
   if(password)assert.ok(!initial.setup)
   else assert.ok(initial.setup,'只在新建的临时集群执行')
-  auth=(await admin('/session',{name:'压测店主',action:password?'login':'setup',login:'owner',password:password||randomUUID()})).token
-  const state=()=>admin('/api/demo')
-  const before=(await state()).db.orders.length
+  auth=(await admin('/session',{name:'压测店主',action:password?'login':'setup',login:'owner',password:password||setupPassword||randomUUID()})).token
+  const state=async()=>lab.verify?{db:await lab.verify()}:admin('/api/demo')
+  const firstDb=(await state()).db,before=firstDb.total??firstDb.orders.length
   const base=await ready(lab,complete)
   const mark=randomUUID(),orders=[],confirmed=new Map(),reports=[],transient=[]
   const make=i=>({op:'submit',token:randomUUID(),nonce:randomUUID(),store:1,date:dateStr(),name:'模拟顾客'+i,
@@ -68,7 +80,7 @@ export async function pressure(lab,password){
       }
     }))
     const report={name,width,...summary(samples,start)}
-    reports.push(report)
+    reports.push(report);lab.results?.(report)
     console.log(JSON.stringify(report))
     if(report.errors)console.log('失败状态',samples.filter(x=>x.status!==200).slice(0,5).map(x=>[x.status,x.data.error]))
     return samples
@@ -76,6 +88,7 @@ export async function pressure(lab,password){
   await run('门店读取',240,24,(_,zone)=>request(2,'/api/demo',{op:'points'},zone))
   const start=await ready(lab,complete)
   for(const [width,n] of [[6,36],[12,120],[24,240]]){
+    if(lab.verify)await lab.waitReady()
     await run('独立下单',n,width,async(_,zone)=>{
       const p=make(orders.length)
       orders.push(p)
@@ -88,7 +101,7 @@ export async function pressure(lab,password){
       return r
     })
   }
-  const end=await ready(lab,complete)
+  const end=await ready(lab,complete,lab.verify?240000:100000)
   const written=end.feed.bytes-start.feed.bytes
   const unique=end.seq-start.seq
   assert.ok(records.length>0)
@@ -112,7 +125,12 @@ export async function pressure(lab,password){
   for(const p of transient)if(first.has(p.nonce))confirmed.set(p.nonce,first.get(p.nonce))
   if(missing.length){
     await run('核账后按原标识重提未入账订单',missing.length,Math.min(missing.length,4),async(i,zone)=>{
-      const p=missing[i],r=await request(1,'/api/demo',p,zone)
+      const p=missing[i]
+      let r=await request(1,'/api/demo',p,zone)
+      for(let j=0;lab.verify&&[0,502,503,504].includes(r.status)&&j<3;j++){
+        await lab.waitReady()
+        r=await request(1,'/api/demo',p,zone)
+      }
       if(r.status===200){
         assert.ok(r.data.submitted)
         confirmed.set(p.nonce,r.data.submitted)
@@ -120,13 +138,13 @@ export async function pressure(lab,password){
       return r
     })
   }
-  const actual=(await state()).db.orders
+  const lastDb=(await state()).db,actual=lastDb.orders
   const selected=actual.filter(o=>o.note.includes(mark))
   const names=new Map(selected.map(x=>[x.web.nonce,x.id]))
   const duplicate=selected.length-names.size
   const lost=[...confirmed].filter(([nonce,id])=>names.get(nonce)!==id).length
   const ambiguous=selected.filter(x=>!confirmed.has(x.web.nonce)).length
-  assert.equal(actual.length-before,selected.length)
+  assert.equal((lastDb.total??actual.length)-before,selected.length)
   assert.equal(duplicate,0)
   assert.equal(lost,0)
   assert.equal(new Set(confirmed.values()).size,confirmed.size)
@@ -138,6 +156,7 @@ export async function pressure(lab,password){
   const result={reports,firstConfirmed,firstActual:first.size,recoveredByQuery,replayed:missing.length,confirmed:confirmed.size,actual:selected.length,duplicate,lost,ambiguous,commits:unique,bytes:written,
     perOrder:Math.round(written/first.size),seq:stable.seq,hash:stable.hash,shards:stable.feed.shards.length,
     nodes:stable.nodes.map(x=>({site:x.id,matched:x.matched,performance:x.performance}))}
+  lab.results?.(result)
   console.log('核对结果',JSON.stringify(result))
   assert.equal(confirmed.size,orders.length,'核账后仍有下单请求未完成')
   assert.ok(raw.filter(x=>x.name!=='独立下单').every(x=>!x.errors),'读取或重提失败')

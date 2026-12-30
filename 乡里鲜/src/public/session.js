@@ -93,6 +93,7 @@ else{
   setInterval(check,15000)
   window.addEventListener('focus',check)
   window.addEventListener('pageshow',e=>{if(e.persisted)check()})
-  if(me.owner)import('./app.js')
+  if(me.owner&&/^#query\/(?:demo|live)\d*$/.test(location.hash))import('./quick.js')
+  else if(me.owner)import('./app.js')
   else import('./work.js')
 }

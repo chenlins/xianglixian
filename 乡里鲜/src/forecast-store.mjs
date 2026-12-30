@@ -36,7 +36,7 @@ function forecasts(sql,view,now=()=>new Date()){
   }
   function update(book){
     guard(book)
-    const clock=now(),day=dateStr(clock),{db,rev}=view(book),{version,rules:json}=rules.get(book)
+    const clock=now(),day=dateStr(clock),{db,rev}=view(book,day),{version,rules:json}=rules.get(book)
     const prior=cache.get(book)
     if(prior&&prior.rev===rev&&prior.day===day&&prior.version===version)return prior
     const custom=JSON.parse(json),series=indexSales(db,day),feedback=new Map()

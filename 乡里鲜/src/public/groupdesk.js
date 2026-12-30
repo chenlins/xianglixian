@@ -8,6 +8,8 @@ import {storeLedger} from './storefees.js'
 import {poNo,purchaseStats} from './purchases.js'
 import {quote,product} from './stock.js'
 
+let groupPage=1
+export const groupQuery=book=>lastBook===book?{groupPage,groupID:selected||0}:{}
 let selected,mode='orders',lastBook
 export function openPeriodBuy(book,id){lastBook=book;selected=id;mode='buy'}
 const when=x=>x.replace('T',' ')
@@ -19,10 +21,10 @@ const price=(v,key='cost',min=.01)=>`<input required name="${key}" aria-label="�
 const datetime=(k,label,v)=>`<label>${label}<input required name="${k}" type="datetime-local" value="${v}"></label>`
 const datetimeAt=hours=>minute(Date.now()+hours*3600000)
 const orderLink=o=>`<button class="link" data-act="detail" data-id="${o.id}">订单 #${o.id}</button>`
-export function mountGroups({db,book,esc:h,money,fen,table,commit,panel,confirmBox,warn,csv,drawer,linesText}){
+export function mountGroups({refreshWindow,db,book,esc:h,money,fen,table,commit,panel,confirmBox,warn,csv,drawer,linesText}){
   const $=s=>document.querySelector(s)
   const view=$('#view'),actions=$('#groupActions')
-  if(lastBook!==book){lastBook=book;selected=0}
+  if(lastBook!==book){lastBook=book;selected=0;groupPage=1}
   const list=db.campaigns||[],g=lookup(list,selected)
   const m=n=>money(n,true)
   const stores=db.stores.filter(s=>s.enabled),vendors=db.suppliers.filter(s=>s.enabled)
@@ -59,13 +61,14 @@ export function mountGroups({db,book,esc:h,money,fen,table,commit,panel,confirmB
   }
   function overview(){
     actions.innerHTML=button('create','＋ 新建团购','primary')
+    const pg=db.groupPage
     const rows=list.map(x=>{
       const {paid,held}=progress(db,x),refunds=x.refunds.filter(r=>!r.at)
       return `<tr><td>${button('open:'+x.id,h(x.title))}<small class="block">#${x.id} · ${x.items.length} 种规格 · ${x.stores.length} 店</small></td><td>${phases[phase(x)]}${refunds.length?'<small class="block neg">待退款 '+refunds.length+' 单</small>':''}</td>
       <td><b>${paid}</b> / ${x.min} 份<progress max="${x.min}" value="${paid}"></progress></td><td>${held} 份</td>
       <td>${when(x.end)}</td><td>${when(x.pickup)}</td><td>${button('open:'+x.id,'管理 →')}</td></tr>`
     })
-    view.innerHTML=`<section class="groupDesk"><div class="bar"><h2>全部团购 · ${rows.length}</h2><span class="right">成团进度按收款份数计算</span></div>
+    view.innerHTML=`<section class="groupDesk"><div class="bar"><h2>全部团购 · ${pg?.count??rows.length}</h2>${pg?`${pg.number>1?button('page:'+(pg.number-1),'上一页'):''} 第 ${pg.number} / ${pg.pages} 页 ${pg.number<pg.pages?button('page:'+(pg.number+1),'下一页'):''}`:''}<span class="right">成团进度按收款份数计算</span></div>
     ${rows.length?table(['团购','状态','成团进度','待收款预占','截单时间','提货时间','操作'],rows):'<div class="blank"><b>还没有团购</b><p>选定商品、价格和自提门店，发布第一场预售。</p></div>'}</section>`
   }
   function detail(){
@@ -117,11 +120,13 @@ export function mountGroups({db,book,esc:h,money,fen,table,commit,panel,confirmB
     const b=e.target.closest('[data-g]')
     if(!b)return
     const [act,k]=b.dataset.g.split(':'),id=+k
+    if(act==='page'){groupPage=id;selected=0;return refreshWindow()}
     if(act==='create')return editor()
     if(act==='back'||act==='open'||act==='tab'){
       if(act!=='tab')selected=id||0
       mode=act==='tab'?k:'orders'
-      return mountGroups({db,book,esc:h,money,fen,table,commit,panel,confirmBox,warn,csv,drawer,linesText})
+      if(db.groupPage&&act!=='tab')return refreshWindow()
+      return mountGroups({refreshWindow,db,book,esc:h,money,fen,table,commit,panel,confirmBox,warn,csv,drawer,linesText})
     }
     if(act==='edit')return editor(g)
     if(act==='buy')return orderForm()

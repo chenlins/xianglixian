@@ -137,7 +137,8 @@ export async function primary(name,folder,gateway,agent,locked=false,strict=fals
     XLX_MONITOR_LIVE:'off',XLX_NOTICE_TRIAL:'off',XLX_WX_SETTINGS:'',XLX_WX_APPID:'',XLX_WX_SECRET:''})
   Object.assign(u,{name,port,secret,offline:false})
   try{
-    for(let i=0;i<55&&!u.dead;i++){
+    const warmup=strict&&process.env.XLX_REGION==='1'?450:55
+    for(let i=0;i<warmup&&!u.dead;i++){
       await sleep(160)
       const rows=await agent.call('probe',{port,secret})
       if(rows.every(x=>x.ok)&&database(folder).ok){

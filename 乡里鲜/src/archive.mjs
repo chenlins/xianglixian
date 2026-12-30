@@ -1,3 +1,4 @@
+import {scanBook} from './book-rows.mjs'
 import {DatabaseSync,backup} from 'node:sqlite'
 import {randomBytes,createCipheriv,createDecipheriv,createHash,randomUUID} from 'node:crypto'
 import {createReadStream,createWriteStream,existsSync,mkdirSync,readFileSync,writeFileSync,lstatSync,readdirSync,realpathSync,renameSync,rmSync} from 'node:fs'
@@ -98,11 +99,12 @@ export function inspect(file,exercise=false){
     if(exercise)db.exec('PRAGMA journal_mode=DELETE')
     insist(db.prepare('PRAGMA integrity_check').get().integrity_check==='ok'&&!db.prepare('PRAGMA foreign_key_check').get(),'数据库校验失败')
     const tables=db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(r=>r.name)
-    const books=db.prepare('SELECT id,rev,body FROM books ORDER BY id').all().map(({id,rev,body})=>{
+    const books=db.prepare('SELECT id,rev,body FROM books ORDER BY id').iterate().map(({id,rev,body})=>{
       const b=JSON.parse(body)
+      if(b.__xlRows)for(const row of scanBook(db,id,rev,b)){}
       insist(Array.isArray(b.orders)&&Array.isArray(b.stores)&&Array.isArray(b.products),'订单或商品数据缺失')
-      return {id,rev,orders:b.orders.length}
-    })
+      return {id,rev,orders:b.__xlRows?.orders??b.orders.length}
+    }).toArray()
     insist(['demo','live'].every(id=>books.some(b=>b.id===id)),'账本缺失')
     const count=q=>db.prepare(q).get().n
     const photos=count('SELECT count(*) n FROM loss_photos')+count('SELECT count(*) n FROM driver_events WHERE image IS NOT NULL')

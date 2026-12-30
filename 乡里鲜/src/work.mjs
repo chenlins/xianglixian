@@ -56,9 +56,9 @@ const lines=o=>o.lines.map(l=>({name:l.name,qty:l.pack?.count??l.qty,unit:l.pack
 const detail=o=>({...scaleState(o),id:o.id,date:o.date,store:o.store,status:o.status,customer:o.customer,phone:o.phone,lines:lines(o)})
 const catalogRow=p=>({...pick(p,'id name category unit price enabled tracked'),packs:p.packs.map(s=>pick(s,'label price size'))})
 const productName=(db,id)=>lookup(db.products,id)?.name
-export function staffView(u,{db:b,rev}){
+export function staffView(u,{db:b,rev,all,period,window}){
   const can=(...keys)=>keys.some(k=>has(u,k))
-  const rows=facts(b,u),out={},cost=can('profit')&&!u.stores
+  const rows=facts(b,u),out=window?{window}:{},cost=can('profit')&&!u.stores
   if(b.network&&can('inventory','materials','purchase'))out.warehouses=b.network.warehouses.map(w=>pick(w,'id name'))
   const mine=b.stores.filter(s=>shop(u,s.id))
   const needOrder=can('counter','orders','dispatch','after','requests','late','customers','groups','fleet','stores','profit','payout')
@@ -76,8 +76,8 @@ export function staffView(u,{db:b,rev}){
   if(can('late'))out.late=pickupRows(b).filter(x=>shop(u,x.o.store)).map(x=>({...pick(x.o,'id store customer phone'),date:x.o.date,due:x.due,status:x.status,late:x.late,note:x.contact?.note}))
   if(can('requests'))out.requests=(b.requests||[]).filter(x=>shop(u,x.store)).map(r=>({...pick(r,'id orderId store product label kind state active remaining'),note:r.events.at(-1)?.note||''}))
   if(can('customers')){
-    const map=new Map()
-    for(const o of rows)if(o.customerId){
+    const map=b.buyers||new Map()
+    if(!b.buyers)for(const o of all||rows)if(o.customerId&&shop(u,o.store)){
       const c=map.get(o.customerId)||{count:0,net:0,date:'',stores:[]}
       if(!c.stores.includes(o.store))c.stores.push(o.store)
       const t=total(o)
@@ -109,9 +109,14 @@ export function staffView(u,{db:b,rev}){
   }
   if(can('suppliers'))out.suppliers=b.suppliers.map(s=>pick(s,'id name enabled contact phone address note'+(cost?' quotes':'')))
   if(can('purchase'))out.purchase=purchaseStats(b).map(p=>({...pick(p,'id created eta active due actual wh'),supplier:lookup(b.suppliers,p.supplier)?.name,lines:p.lines.map(l=>pick(l,'name qty unit open cost kind'))}))
-  if(can('payout'))out.payout=storeLedger(b,total).filter(x=>shop(u,x.id)).map(x=>({...pick(x,'id name due paid credit commission pickup'),items:x.rows.filter(r=>r.remaining>0).map(r=>({id:r.id,limit:r.remaining}))}))
+  if(can('payout'))out.payout=(b.feeAccounts||storeLedger(all?Object.assign(Object.create(b),{orders:all}):b,total,0,undefined,!!all)).filter(x=>shop(u,x.id)).map(x=>({...pick(x,'id name due paid credit commission pickup'),items:(all?storeLedger(b,total,x.id)[0].rows:x.rows).filter(r=>r.remaining>0).map(r=>({id:r.id,limit:r.remaining}))}))
   if(can('expenses'))out.expenses=b.expenses.map(e=>pick(e,'id category date amount note'))
-  if(can('profit')){
+  if(can('profit')&&period){
+    out.profit=period.rows.flatMap(({key,now})=>{
+      const [date,store]=key.split('/')
+      return shop(u,+store)?[{date,store:+store,...Object.fromEntries(Object.keys(fields).map(f=>[f,now[f]]))}]:[]
+    }).sort((a,b)=>b.date.localeCompare(a.date))
+  }else if(can('profit')){
     // 先按完整账本分摊，再取授权门店，避免把全公司费用转嫁给筛选后的门店。
     const days=new Map()
     for(const x of buildLedger(b))if(shop(u,x.store)){
@@ -122,8 +127,8 @@ export function staffView(u,{db:b,rev}){
     out.profit=[...days.values()].sort((x,y)=>y.date.localeCompare(x.date))
   }
   if(can('cash')){
-    const s=fundState(b.funds)
-    out.cash={accounts:s.accounts.map(a=>({...a,...balanceAt(s,a.id,dateStr())})),rows:s.rows.map(r=>pick(r,'id date kind title account other amount note ref key')),checks:s.checks}
+    const s=b.cashState||fundState(b.funds)
+    out.cash={accounts:s.accounts.map(a=>({...a,...balanceAt(s,a.id,dateStr())})),rows:(b.cashDetails?.rows||s.rows).map(r=>pick(r,'id date kind title account other amount note ref key')),checks:s.checks}
   }
   if(can('care'))out.care=b.customers.map(c=>pick(c,'id name phone note community quiet next visits'))
   return {rev,work:out}

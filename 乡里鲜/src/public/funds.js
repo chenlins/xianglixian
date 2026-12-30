@@ -21,14 +21,20 @@ const safe=n=>Number.isSafeInteger(n)&&Math.abs(n)<=1e13
 const sum=(xs,fn=x=>x.amount)=>xs.reduce((s,x)=>s+fn(x),0)
 const orderNo=o=>'XL'+o.date.replaceAll('-','').slice(2)+String(o.id).padStart(4,'0')
 const recognized=key=>/^(sale|refund|purchase|batch|store|expense|trip|wage|vehicle|claim):[1-9]\d*$/.test(key)
-function sources(db,total){
+export function streamOpening(db,total,emit){sources(db,total,emit)}
+function sources(db,total,emit){
   const facts=new Map()
   const add=(kind,id,amount,title,date,method='',ref='',supplier=0)=>{
     if(!amount)return
     const key=kind+':'+id
     check(safe(amount)&&!facts.has(key),'实收付来源重复或金额异常')
+    if(emit){
+      emit({key,amount,title,date})
+      if(kind!=='sale'||!familyIds.has(id))return
+    }
     facts.set(key,{key,amount,title,date,method,ref,supplier})
   }
+  const familyIds=emit?new Set((db.family?.bills||[]).map(b=>b.id)):null
   const prepaid=new Map()
   for(const b of db.family?.bills||[])if(b.status==='paid'){
     const title='定期订购 #'+b.sub+' · 收款单 #'+b.id
@@ -80,13 +86,14 @@ function freshState(){
 export function balanceAt(state,id,date){
   const account=state.accounts.find(x=>x.id===id)
   check(account&&valid(date),'账户或日期无效')
+  if(state.balance)return state.balance(id,date)
   let balance=account.opening,stamp=account.stamp,plus=0,minus=0,count=0
   for(const row of state.rows){
     if(row.date>date||row.account!==id&&row.other!==id)continue
     const n=row.account===id?row.amount:-row.amount
     balance+=n
     stamp=Math.max(stamp,row.id,row.stamp||0)
-    if(row.date===date){count++;if(n>0)plus+=n;else minus-=n}
+    if(row.date===date){count+=row.copies||1;if(n>0)plus+=n;else minus-=n}
   }
   for(const m of state.moved||[])if(m.date<=date&&m.from===id)stamp=Math.max(stamp,m.stamp)
   check(Number.isSafeInteger(balance),'账户金额超出范围')
@@ -97,7 +104,7 @@ const account=(s,id)=>{
   check(x,'资金账户不存在')
   return x
 }
-function applyEvent(s,e){
+export function applyEvent(s,e){
   const {id,kind,at,date}=e
   check(id===s.last+1&&valid(at)&&at<=financeDay(),'资金事件编号或日期错误')
   const base={id,kind,at}
@@ -219,13 +226,33 @@ export function readFunds(raw,db,total){
   db.funds={version:1,base:s.base,events}
 }
 const business=a=>a.op==='lossBatch'||a.op==='loss'||a.op==='relay'||a.op==='motor'||a.op==='family'||a.op==='move'&&a.to==='paid'||['save','delete'].includes(a.op)&&['expenses','orders'].includes(a.k)||['weigh','settleWeight','unweigh','purchase','refund','service','returnItems','storePay','campaign','pickupManage','trip'].includes(a.op)
-export function fundChange(db,a,total,apply){
+// Only the server can attach a projection (a WeakMap entry on the book).
+// A family bill includes all sibling periods, even across different dates.
+export function projectedFacts(b,total,scope){
+  if(!scope||scope==='linked')return sources(b,total)
+  const x={orders:[],expenses:[]}
+  if(scope==='purchase')Object.assign(x,{purchases:b.purchases,settlements:b.settlements})
+  else if(scope==='store')x.storeBills=b.storeBills
+  else if(scope==='driver')Object.assign(x,{motor:b.motor,trips:b.trips,losses:b.losses})
+  else if(scope==='expenses')x.expenses=b.expenses
+  else Object.assign(x,{orders:b.orders,campaigns:b.campaigns,pickup:b.pickup,family:b.family})
+  return sources(x,total)
+}
+export function fundChange(db,a,total,apply,scope){
+  const facts=b=>projectedFacts(b,total,scope)
   const manual=a.op==='funds'
   if(!manual&&!business(a))return apply(db,a)
-  const initial=sources(db,total),at=financeDay()
+  if(manual&&scope?.journal){
+    check(['account','routes','transfer','capital','check','assign'].includes(a.action),'不支持手工填报业务流水')
+    db.funds={...db.funds,events:[scope.journal(a)]}
+    return
+  }
+  const initial=facts(db),at=financeDay()
   const f=db.funds||baseline(initial)
   const s=fundState(f)
-  audit(s,initial)
+  // Manual postings validate the complete ordered journal. They cannot
+  // mutate a business source or introduce an automatic posting.
+  if(!manual||scope!=='journal')audit(s,initial)
   const additions=[]
   const record=e=>{additions.push(applyEvent(s,{...e,id:s.last+1,at}))}
   if(manual){
@@ -236,7 +263,7 @@ export function fundChange(db,a,total,apply){
   }
   const work=structuredClone(db)
   apply(work,a)
-  const current=sources(work,total)
+  const current=facts(work)
   for(const key of new Set([...initial.keys(),...current.keys()])){
     const was=initial.get(key),now=current.get(key),v=now||was
     const tag=key.split(':')[0],amount=(now?.amount||0)-(was?.amount||0)
@@ -342,7 +369,7 @@ export function openItems(db,total){
     if(o.balance)credit.push({...data,kind:'供应商留款',amount:o.balance})
     if(o.due>0)payable.push({...data,kind:'采购应付',amount:o.due,date:o.schedule[0]?.date||'',late:o.schedule.some(x=>x.date<financeDay())})
   }
-  for(const x of storeLedger(db,total)){
+  for(const x of db.feeAccounts||storeLedger(db,total,0,undefined,true)){
     if(x.netDue)payable.push({kind:'门店应付',name:x.name,page:'payout',date:x.next||'',amount:x.netDue,late:x.late>x.credit})
     if(x.credit>x.due)credit.push({kind:'门店待扣回',name:x.name,page:'payout',amount:x.credit-x.due})
   }

@@ -1,0 +1,328 @@
+{
+  "scale": {
+    "originalOrders": 30000,
+    "oldGzip": 7619214,
+    "logicalBytes": 22460831,
+    "fullReadMs": 320.89,
+    "pageMs": 2.25,
+    "cached100Ms": 7.9,
+    "statsMs": 331.76,
+    "fullSubmitMs": 1134.88,
+    "first": {
+      "action": "导入历史订单",
+      "seq": 1,
+      "bytes": 8892191,
+      "ms": 15867
+    },
+    "steps": [
+      {
+        "localMs": 19.24,
+        "loadedOrders": 0,
+        "loadedEvents": 0,
+        "action": "submit",
+        "seq": 2,
+        "bytes": 1293,
+        "ms": 62
+      },
+      {
+        "localMs": 15.07,
+        "loadedOrders": 1,
+        "loadedEvents": 0,
+        "action": "move",
+        "seq": 3,
+        "bytes": 2375,
+        "ms": 62
+      },
+      {
+        "localMs": 13.66,
+        "loadedOrders": 1,
+        "loadedEvents": 1,
+        "action": "refund",
+        "seq": 4,
+        "bytes": 1987,
+        "ms": 55
+      },
+      {
+        "localMs": 12.82,
+        "loadedOrders": 1,
+        "loadedEvents": 2,
+        "action": "refund",
+        "seq": 5,
+        "bytes": 2553,
+        "ms": 59
+      }
+    ],
+    "hashes": [
+      "03dc105915fa081651ea8627a72ddbbdda74dca5d7cfdd97024220e3e291384d",
+      "03dc105915fa081651ea8627a72ddbbdda74dca5d7cfdd97024220e3e291384d",
+      "03dc105915fa081651ea8627a72ddbbdda74dca5d7cfdd97024220e3e291384d"
+    ],
+    "consistent": true
+  },
+  "scale1": {
+    "originalOrders": 30000,
+    "oldGzip": 7619133,
+    "logicalBytes": 22460831,
+    "fullReadMs": 622.96,
+    "pageMs": 3.83,
+    "cached100Ms": 7.9,
+    "statsMs": 465.47,
+    "fullSubmitMs": 1532.8,
+    "first": {
+      "action": "导入历史订单",
+      "seq": 1,
+      "bytes": 8894124,
+      "ms": 16716
+    },
+    "steps": [
+      {
+        "localMs": 53.91,
+        "loadedOrders": 0,
+        "loadedEvents": 0,
+        "action": "submit",
+        "seq": 2,
+        "bytes": 1292,
+        "ms": 228
+      },
+      {
+        "localMs": 75.31,
+        "loadedOrders": 1,
+        "loadedEvents": 0,
+        "action": "move",
+        "seq": 3,
+        "bytes": 2372,
+        "ms": 165
+      },
+      {
+        "localMs": 37.41,
+        "loadedOrders": 1,
+        "loadedEvents": 1,
+        "action": "refund",
+        "seq": 4,
+        "bytes": 1985,
+        "ms": 210
+      },
+      {
+        "localMs": 70.79,
+        "loadedOrders": 1,
+        "loadedEvents": 2,
+        "action": "refund",
+        "seq": 5,
+        "bytes": 2552,
+        "ms": 216
+      }
+    ],
+    "hashes": [
+      "57731459fe55095dcd408eb4d712bccdf6d55605c60cff7d48c42506ef261bb6",
+      "57731459fe55095dcd408eb4d712bccdf6d55605c60cff7d48c42506ef261bb6",
+      "57731459fe55095dcd408eb4d712bccdf6d55605c60cff7d48c42506ef261bb6"
+    ],
+    "consistent": true
+  },
+  "local": {
+    "concurrency": 16,
+    "requests": 300,
+    "orders": 240,
+    "replays": 60,
+    "elapsedMs": 3119,
+    "rps": 96.2,
+    "p95Ms": 205,
+    "afterRestart": 420,
+    "postings": 2
+  },
+  "local1": {
+    "concurrency": 16,
+    "requests": 300,
+    "orders": 240,
+    "replays": 60,
+    "elapsedMs": 2459,
+    "rps": 122,
+    "p95Ms": 154,
+    "afterRestart": 420,
+    "postings": 2
+  },
+  "large": {
+    "initial": 30000,
+    "concurrency": 16,
+    "requests": 300,
+    "orders": 240,
+    "replays": 60,
+    "elapsedMs": 2323,
+    "rps": 129.1,
+    "p95Ms": 168,
+    "afterRestart": 30240,
+    "postings": 2
+  },
+  "vm": {
+    "requests": 90,
+    "stats": {
+      "a": 30,
+      "b": 30,
+      "c": 30
+    },
+    "errors": [],
+    "p95": 234
+  },
+  "soakEarlier": {
+    "since": "2026-12-30T03:48:01.593Z",
+    "minutes": 1440,
+    "phase": "失败",
+    "reads": 24,
+    "orders": 30,
+    "duplicates": 2,
+    "requests": 68,
+    "failures": 7,
+    "unknown": 0,
+    "checked": 30,
+    "p95Read": 3594,
+    "p95Write": 4003,
+    "error": "HTTP 503 正在切换机房，请稍后核对原单，勿重复付款",
+    "at": "2026-12-30T03:49:43.936Z",
+    "elapsed": 102
+  },
+  "race": {
+    "races": [
+      {
+        "op": "submit",
+        "seq": 6,
+        "winner": "a",
+        "conflicts": 2,
+        "digest": "8468d24412bd7ef76abaed4bab32a3eed021468143567e81607a1afd859c4101"
+      },
+      {
+        "op": "move",
+        "seq": 7,
+        "winner": "a",
+        "conflicts": 2,
+        "digest": "d74f6956ecec026986d72154a25ea5d0c30d5a889a7dc6351a64f1ed6647bb17"
+      },
+      {
+        "op": "refund",
+        "seq": 8,
+        "winner": "a",
+        "conflicts": 2,
+        "digest": "198fda50d1fb373b2395f490f95dfc39f5846fd4e852a70ae5332963c2f421f8"
+      }
+    ],
+    "originalOrders": 30000,
+    "oldGzip": 7618993,
+    "logicalBytes": 22460831,
+    "fullReadMs": 434.79,
+    "pageMs": 2.11,
+    "cached100Ms": 6.57,
+    "statsMs": 307,
+    "fullSubmitMs": 1421.96,
+    "first": {
+      "action": "导入历史订单",
+      "seq": 1,
+      "bytes": 8894875,
+      "ms": 14458
+    },
+    "steps": [
+      {
+        "localMs": 17.85,
+        "loadedOrders": 0,
+        "loadedEvents": 0,
+        "action": "submit",
+        "seq": 2,
+        "bytes": 1292,
+        "ms": 86
+      },
+      {
+        "localMs": 14.6,
+        "loadedOrders": 1,
+        "loadedEvents": 0,
+        "action": "move",
+        "seq": 3,
+        "bytes": 2371,
+        "ms": 73
+      },
+      {
+        "localMs": 13,
+        "loadedOrders": 1,
+        "loadedEvents": 1,
+        "action": "refund",
+        "seq": 4,
+        "bytes": 1986,
+        "ms": 79
+      },
+      {
+        "localMs": 15.17,
+        "loadedOrders": 1,
+        "loadedEvents": 2,
+        "action": "refund",
+        "seq": 5,
+        "bytes": 2550,
+        "ms": 66
+      }
+    ],
+    "hashes": [
+      "398a4347fe2bcb3909afe4becdd1f5f69cb05ed28938e487f45fe928ccdb00c3",
+      "398a4347fe2bcb3909afe4becdd1f5f69cb05ed28938e487f45fe928ccdb00c3",
+      "398a4347fe2bcb3909afe4becdd1f5f69cb05ed28938e487f45fe928ccdb00c3"
+    ],
+    "consistent": true
+  },
+  "soak69Sample": {
+    "since": "2026-12-30T03:51:22.048Z",
+    "minutes": 1440,
+    "phase": "持续读写中",
+    "reads": 2256,
+    "orders": 90,
+    "duplicates": 17,
+    "requests": 2397,
+    "failures": 0,
+    "unknown": 0,
+    "checked": 90,
+    "p95Read": 355,
+    "p95Write": 3310,
+    "seq": 101,
+    "hash": "d1e9068b94fe",
+    "cleaned": 96,
+    "archives": 4,
+    "hot": 13152,
+    "sites": [
+      {
+        "site": "a",
+        "used": 905216,
+        "rows": 458,
+        "etcd": 1765376,
+        "inUse": 905216,
+        "cold": 405504,
+        "snapshots": 1757184,
+        "restored": 24,
+        "lag": 0,
+        "error": ""
+      },
+      {
+        "site": "b",
+        "used": 905216,
+        "rows": 458,
+        "etcd": 1757184,
+        "inUse": 905216,
+        "cold": 421888,
+        "snapshots": 1757184,
+        "restored": 0,
+        "lag": 0,
+        "error": ""
+      },
+      {
+        "site": "c",
+        "used": 905216,
+        "rows": 458,
+        "etcd": 1748992,
+        "inUse": 905216,
+        "cold": 421888,
+        "snapshots": 1757184,
+        "restored": 0,
+        "lag": 0,
+        "error": ""
+      }
+    ],
+    "at": "2026-12-30T04:24:16.545Z",
+    "elapsed": 1974
+  },
+  "note": "本地 7.0。large 为 30000 单 HTTP 并发重提，local、local1 为 180 单基线。scale、scale1、race 为不同轮次的容器测试，localMs 为业务工作库写入，ms 为增量发布和追平。vm 为三虚拟机 90 次只读。soakEarlier 与 soak69Sample 属于另一个 6.9 长测环境。",
+  "unit": 466,
+  "integration": 24
+}

@@ -14,7 +14,7 @@ import {emptyPartners,policy} from './partnership.js'
 import {mountDeals,customerDeals} from './dealsdesk.js'
 import {dealLabel,emptyDeals} from './deals.js'
 import {channelOpen,sourceName} from './channels.js'
-import {mountChannels,channelRequest} from './channeldesk.js'
+import {mountChannels} from './channeldesk.js'
 import {bindScale,scaleFields,mountWeigh,weightDetail,weightForm} from './weighdesk.js'
 import {scaleInfo,blockedWeight,goodsValue} from './weight.js'
 import {mountMonitor,closeMonitor,monitorBadge} from './monitor.js'
@@ -23,7 +23,6 @@ import {mountNotices,closeNotices} from './notices.js'
 import {mountPay,closePay,online} from './wxpay.js'
 import {mountTeam} from './team.js'
 import {mountCash,fundPicker,fundReminder} from './cashdesk.js'
-import {exportFunds} from './funds.js'
 import {mountProfit,focusProfit} from './profitdesk.js'
 import {mountLate} from './late.js'
 import {pickupRows,stopPickup,emptyPickup,pickupView} from './pickup.js'
@@ -38,12 +37,12 @@ import {emptyMotor} from './motor.js'
 import {mountMotor} from './motordesk.js'
 import {mountDrivers} from './driverdesk.js'
 import {mountMap} from './mapdesk.js'
-import {mountFleet,focusFleet} from './fleet.js'
+import {mountFleet,focusFleet,routeQuery} from './fleet.js'
 import {tripNo,shipped,shares,expenseShares,docsFor} from './delivery.js'
-import {mountGroups} from './groupdesk.js'
+import {groupQuery,mountGroups} from './groupdesk.js'
 import {campaign,groupStatus,winning,reservations,pendingRefund} from './campaigns.js'
 import {feeNotice,orderFees,financeStore,mountPayout,closePayout} from './payout.js'
-import {groupPurchases,openAccounts,mountBuy,closeBuy,financePurchases} from './buy.js'
+import {buyQuery,groupPurchases,openAccounts,mountBuy,closeBuy,financePurchases} from './buy.js'
 import {termLabel,termOf,reminders,purchaseStats,receiptMap,poNo,supplierTotals} from './purchases.js'
 import {mountForecast,closeForecast} from './forecast.js'
 import {mountDesk,closeDesk,deskBadge} from './desk.js'
@@ -76,6 +75,9 @@ let page='home',book=/^(demo|live)\d*$/.test(localStorage.xlxBook)?localStorage.
   keyword='',filter='',point='',pn=1,metric='net',tab='stores',shipment='',trendData=[],timer
 const storeName=id=>esc(lookup(db.stores,id)?.name||'—')
 const supName=id=>esc(lookup(db.suppliers,id)?.name||'—')
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-fast-query]')){location.hash='query/'+book;location.reload()}
+})
 const bookName=()=>(book.startsWith('demo')?'演示账本':'正式账本')+(company&&(company.ver||book.length>4)?' · '+company.name:'')
 const within=o=>o.date>=from&&o.date<=to
 const all=()=>db.orders.filter(within).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id)
@@ -95,17 +97,58 @@ function warn(message){
   else msg(message)
 }
 let wxPending=false
+let selection,orderCount,version=0,queryTimer
+const panelURL=(name,n=pn)=>'/panel/'+name+'?'+new URLSearchParams({page,from,to,pn:n,keyword,point,filter,...(page==='purchase'?buyQuery(name):page==='fleet'?routeQuery(name):page==='groups'?groupQuery(name):{}),...(page==='profit'?{dim:dimension,basis}:{})})
+function accept(data,name){
+  company=data.company;db=data.db;rev=data.rev;book=name;localStorage.xlxBook=book
+  if(data.payout){db.payout=data.payout;db.overview=data.overview;db.feeWindow=data.feeWindow;db.payoutRev=rev}
+  if(data.paidOnline)db.paidOnline=data.paidOnline
+  selection=data.selection;orderCount=data.orderCount
+  if(['orders','after','requests'].includes(page)&&selection)pn=selection.number
+}
 async function sync(action=null,newBook=book){
   if(busy)return false
   busy=true
+  ++version
+  let committed=false
   try{
-    const r=await fetch('/api/'+newBook,action?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...action,rev})}:{cache:'no-store'})
+    wxPending=false
+    if(action){
+      const r=await fetch('/api/'+newBook,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...action,rev,compact:true})})
+      const reply=await r.json()
+      if(!r.ok)throw Error(reply.error)
+      wxPending=!!reply.paymentPending;committed=true
+      if(action.op==='save'&&action.p.date&&!within(action.p))from=to=action.p.date
+      if(action.op==='save'&&!action.id){keyword='';filter='';point='';pn=1}
+    }
+    const r=await fetch(panelURL(newBook),{cache:'no-store'})
     const data=await r.json()
     if(!r.ok)throw Error(data.error)
-    wxPending=!!data.paymentPending;company=data.company;db=data.db;rev=data.rev;book=newBook;localStorage.xlxBook=book
+    accept(data,newBook)
     return true
-  }catch(e){warn(e.message==='Failed to fetch'?'无法连接本地服务，请检查启动窗口':e.message);return false}
+  }catch(e){warn(committed?'提交已受理，请刷新核对，勿重复操作':e.message==='Failed to fetch'?'无法连接本地服务，请检查启动窗口':e.message);return false}
   finally{busy=false}
+}
+async function refreshWindow(){
+  const previous=page
+  if(drawer.open)drawer.close()
+  if(await sync()&&page===previous){render();return true}
+  return false
+}
+function rerun(){
+  if(!['orders','after','requests'].includes(page)||!selection)return paint()
+  clearTimeout(queryTimer)
+  const check=++version,url=panelURL(book)
+  queryTimer=setTimeout(async()=>{
+    try{
+      const res=await fetch(url),data=await res.json()
+      if(check!==version||url!==panelURL(book)||drawer.open||ask.open)return
+      if(!res.ok)throw Error(data.error)
+      const focus=document.activeElement?.id==='search',pos=$('#search')?.selectionStart
+      accept(data,book);paint()
+      if(focus){$('#search').focus();$('#search').setSelectionRange(pos,pos)}
+    }catch(e){if(check===version)warn(e.message)}
+  },130)
 }
 async function commit(a,notice='已保存'){
   const pickAccount=document.querySelector('dialog[open] [name=fundAccount]:not(:disabled)')
@@ -121,11 +164,17 @@ async function commit(a,notice='已保存'){
     return true
   }
 }
-function go(p){
+async function go(p,newBook=book){
+  if(busy)return false
+  const prev={page,keyword,point,filter,shipment,pn,tab}
   page=p;keyword=point=filter=shipment='';pn=1;tab='stores'
+  if(!await sync(null,newBook)){
+    ;({page,keyword,point,filter,shipment,pn,tab}=prev)
+    return false
+  }
   resetCustomers();resetInventory();materialTab='stock';history.replaceState(null,'','#'+p)
   document.body.classList.remove('mobile')
-  window.scrollTo(0,0);render()
+  window.scrollTo(0,0);render();return true
 }
 function rangeLabel(){
   return from===to?(from===today?'今天':from):to===today&&from===week?'近 7 天':to===today&&from===shift(today,-29)?'近 30 天':from==='2000-01-01'&&to==='2099-12-31'?'全部日期':from+' 至 '+to
@@ -139,20 +188,20 @@ function render(){
   const dueCount=db.customers.filter(c=>c.next&&c.next<=dateStr()&&!c.quiet).length
   const waiting=db.orders.reduce((n,o)=>n+pendingFor(o).length,0)
   const issues=(db.requests||[]).filter(r=>r.active).length
-  const feeCount=storeLedger(db,total).filter(a=>a.late+a.now+a.soon+a.credit>0).length
+  const feeCount=page==='payout'?(db.payout||storeLedger(db,total)).filter(a=>a.late+a.now+a.soon+a.credit>0).length:0
   const refundCount=(db.campaigns||[]).reduce((n,g)=>n+g.refunds.filter(r=>!r.at).length,0)
-  const unassigned=docsFor(db).filter(d=>d.available).length
+  const unassigned=page==='fleet'?docsFor(db).filter(d=>d.available).length:0
   const qHolds=db.lots.filter(l=>['hold','pending','recall'].includes(stateOf(db,l.id))).length
-  const fundCount=fundReminder(db)
+  const fundCount=page==='cash'?fundReminder(db):0
   const weights=db.orders.filter(o=>o.status==='paid'&&blockedWeight(o)).length
-  const lateCount=pickupRows(db).filter(x=>['late','ask','return','cash'].includes(x.tab)).length
+  const lateCount=page!=='late'?0:pickupRows(db).filter(x=>['late','ask','return','cash'].includes(x.tab)).length
   const subAlerts=(db.family?.bills||[]).filter(b=>billDue(b)>0).length+(db.family?.subs||[]).filter(s=>s.slots.some(x=>x.error)).length
   const partnerCount=partnerAlerts(db,renderedDay)
   const nav=k=>btn('go',pages[k][0]+(k==='family'&&subAlerts?'<small class="dueBadge">'+subAlerts+'</small>':'')+(k==='partners'&&partnerCount?'<small class="dueBadge" title="协议到期或考核待复查">'+partnerCount+'</small>':'')+(k==='weigh'&&weights?'<small class="dueBadge">'+weights+'</small>':'')+(k==='cash'&&fundCount?'<small class="dueBadge" title="资金待核对">'+fundCount+'</small>':'')+(k==='late'&&lateCount?'<small class="dueBadge" title="待处理提货订单">'+lateCount+'</small>':'')+(k==='trace'&&qHolds?'<small class="dueBadge" title="待检、隔离及召回批次">'+qHolds+'</small>':'')+(k==='fleet'&&unassigned?'<small class="dueBadge" title="未排车配送单">'+unassigned+'</small>':'')+(k==='groups'&&refundCount?'<small class="dueBadge" title="待退款">'+refundCount+'</small>':'')+(k==='payout'&&feeCount?`<small class="dueBadge" title="近期应结或有待扣款的门店">${feeCount}</small>`:'')+(k==='purchase'&&paymentCount?`<small class="dueBadge" title="逾期、今日或 3 天内到期 ${paymentCount} 单">${paymentCount}</small>`:'')+(k==='desk'?'<small id="deskBadge" class="dueBadge" style="display:none"></small>':'')+(k==='requests'&&issues?`<small class="dueBadge">${issues}</small>`:'')+(k==='after'&&waiting?`<small class="dueBadge" title="待处理 ${waiting} 项">${waiting}</small>`:'')+(k==='customers'&&dueCount?`<small class="dueBadge" title="待回访 ${dueCount} 人">${dueCount}</small>`:''),pages[k][1],'nav '+(k===page?'selected':''),`data-page="${k}"`)
   const orderButton=btn('newOrder','新建订单','Plus','primary')
   const primary={regions:'<div id="meshBar" class="actions"></div>',vm:'<div id="meshBar" class="actions"></div>',mesh:'<div id="meshBar" class="actions"></div>',cluster:'<div id="clusterBar" class="actions"></div>',failover:'<div id="haBar" class="actions"></div>',monitor:'<div id="monitorBar" class="actions"></div>',recovery:'<div id="backupBar" class="actions"></div>',notices:'<div id="noticeBar" class="actions"></div>',losses:'<div id="lossActions" class="actions"></div>',schedule:'<div id="scheduleActions" class="actions"></div>',motor:'<div class="actions" id="motorActions"></div>',drivers:btn('go','配送管理','Truck','','data-page="fleet"')+btn('go','地图与路线','MapPin','','data-page="maps"'),maps:'<div class="actions" id="mapActions"></div>',network:'<div class="actions" id="nwActions"></div>',advisor:'<div class="actions" id="adActions"></div>',family:'<div class="actions" id="familyActions"></div>',partners:'<div class="actions" id="partnerActions"></div>',deals:'<div class="actions" id="mkActions"></div>',channels:'<div class="actions" id="chActions"></div>',weigh:btn('reload','刷新','RefreshCw')+btn('go','商品设置','ShoppingBasket','primary','data-page="products"'),wxpay:'<div id="wxPayActions" class="actions"></div>',team:'<div id="teamActions" class="actions"></div>',cash:'<div id="cashActions" class="actions"></div>',profit:'<div id="pfActions" class="actions"></div>',late:'<div id="lateActions" class="actions"></div>',trace:'<div id="traceActions" class="actions"></div>',fleet:'<div id="fleetActions" class="actions"></div>',groups:'<div id="groupActions" class="actions"></div>',payout:'<div id="feeActions" class="actions"></div>',purchase:'<div id="buyActions" class="actions"></div>',forecast:'<div id="fcActions" class="actions"></div>',desk:'<div id="deskActions" class="actions"></div>',care:'<div id="careActions" class="actions"></div>',daily:'<div id="dailyActions" class="actions"></div>',requests:btn('requestExport','导出申请','Download','primary'),after:btn('go','从订单登记售后','Plus','primary','data-page="orders"'),materials:btn('newMaterial','新增耗材','Plus','primary'),products:btn('lateRules','商品提货时限','Clock')+btn('newProduct','新增商品','Plus','primary'),inventory:btn('newReceipt','采购入库','Plus','primary'),customers:btn('go','维护清单','NotebookTabs','','data-page="care"')+btn('newCustomer','新增客户','Plus','primary'),home:orderButton,orders:orderButton,stores:btn('go','门店经营与合作','ChartColumnIncreasing','','data-page="partners"')+btn('newPartner','新增门店','Plus','primary'),suppliers:btn('newPartner','新增供应商','Plus','primary'),finance:btn('go','利润分析','ChartColumnIncreasing','','data-page="profit"')+btn('newExpense','记录支出','Plus','primary'),dispatch:btn('export','导出清单','Download','primary'),books:btn('backup','导出备份','Download','primary')}
   el.innerHTML=`<aside><div class="brand"><img src="/logo.svg" alt="">乡里鲜</div>
-    <nav><small>工作台</small>${['home','profit','cash','wxpay','notices','daily','forecast','advisor','care','desk','groups','orders','weigh','requests','after','customers','channels','deals','family','dispatch','fleet','schedule','losses','drivers','motor','maps','late','partners','payout','finance'].map(nav).join('')}
+    <nav><small>工作台</small><button class="nav" type="button" data-fast-query>${I('Search',18)}经营快查</button>${['home','profit','cash','wxpay','notices','daily','forecast','advisor','care','desk','groups','orders','weigh','requests','after','customers','channels','deals','family','dispatch','fleet','schedule','losses','drivers','motor','maps','late','partners','payout','finance'].map(nav).join('')}
     <small>商品与库存</small>${['network','products','purchase','inventory','trace','materials'].map(nav).join('')}
     <small>基础资料</small>${['suppliers','stores'].map(nav).join('')}
     <small>系统</small>${nav('team')}${site.lab?(site.regions?nav('regions'):site.hosts?nav('vm'):site.mesh?nav('mesh'):''):nav('monitor')+nav('failover')+nav('cluster')+nav('mesh')+nav('vm')+nav('regions')+nav('recovery')}${nav('books')}</nav>
@@ -176,6 +225,7 @@ function kpis(items){
   return `<section class="kpis">${items.map(([name,value,ic,cls,hint])=>`<div class="kpi"><div class="label"><span class="tile ${cls}">${I(ic,18)}</span>${name}</div><strong class="${String(value).startsWith('−')?'neg':''}">${value}</strong><small>${hint}</small></div>`).join('')}</section>`
 }
 function trend(orders,expenses){
+  if(selection)orders=selection.daily
   const start=from==='2000-01-01'&&to==='2099-12-31'?[...orders,...expenses].reduce((m,o)=>o.date<m?o.date:m,today):from
   const end=from==='2000-01-01'&&to==='2099-12-31'?[...orders,...expenses].reduce((m,o)=>o.date>m?o.date:m,today):to
   const days=(Date.parse(end)-Date.parse(start))/86400000+1
@@ -183,7 +233,9 @@ function trend(orders,expenses){
   let points=[]
   for(let i=0;i<days;i+=stride){
     const date=shift(start,i),last=shift(start,Math.min(days-1,i+stride-1)),f=o=>o.date>=date&&o.date<=last
-    points.push({date,last,...stats(orders.filter(f),expenses.filter(f))})
+    const sum=stats(selection?[]:orders.filter(f),expenses.filter(f))
+    if(selection)for(const x of orders.filter(f))for(const k in x)if(typeof x[k]==='number')sum[k]+=x[k]
+    points.push({date,last,...sum})
   }
   trendData=points
   const vals=points.map(x=>x[metric]/100),low=Math.min(0,...vals),high=Math.max(0,...vals),h=high-low||400
@@ -236,8 +288,9 @@ function payAlert(){
     ${btn('accounts','查看待付 '+I('ArrowRight',14),'','link')}</div>`:''
 }
 function dashboard(xs,ex,s){
+  if(selection){s={...selection.sum};const extra=stats([],ex).extra;s.extra+=extra;s.profit-=extra}
   const cost=s.cost+s.fee+s.extra
-  return payAlert()+feeNotice(storeLedger(db,total),money)+kpis([['销售额',money(s.net,true),'Wallet','mint',`已收款 ${money(s.gross)} · 退款 ${money(s.returned)}`],['有效订单',`${s.count}<em> 单</em>`,'ClipboardList','blue',`已售 ${soldSummary(xs)}`],['经营利润',money(s.profit,true),'ChartNoAxesCombined','violet',`总成本 ${money(cost)}`],['待分货',`${s.pendingOrders}<em> 单</em>`,'Package','orange',`另有 ${s.waitingOrders} 单待提货`]])+`<div class="charts">${trend(xs,ex)}${split(xs)}</div>
+  return (selection?'':payAlert()+feeNotice(storeLedger(db,total),money))+kpis([['销售额',money(s.net,true),'Wallet','mint',`已收款 ${money(s.gross)} · 退款 ${money(s.returned)}`],['有效订单',`${s.count}<em> 单</em>`,'ClipboardList','blue',`已售 ${soldSummary(xs)}`],['经营利润',money(s.profit,true),'ChartNoAxesCombined','violet',`总成本 ${money(cost)}`],['待分货',`${s.pendingOrders}<em> 单</em>`,'Package','orange',`另有 ${s.waitingOrders} 单待提货`]])+`<div class="charts">${trend(xs,ex)}${split(xs)}</div>
     <section class="recent"><div class="secHead"><h2>最近订单</h2>${btn('go','全部订单 '+I('ArrowRight',15),'','link','data-page="orders"')}</div>${orderTable(xs.slice(0,6),true)}</section>`
 }
 function filtered(){
@@ -246,17 +299,18 @@ function filtered(){
 const search=hint=>`<label class="search">${I('Search',17)}<input aria-label="搜索" placeholder="${hint}" id="search" value="${esc(keyword)}"></label>`
 const storeFilter=()=>`<select id="point" aria-label="筛选门店"><option value="">全部门店</option>${options(db.stores,point)}</select>`
 function paginate(xs,fn){
+  if(['orders','after','requests'].includes(page)&&selection)return fn(xs)+`<div class="pagination">共 ${selection.count} 条 ${mini('prev','上一页','ChevronLeft')}${selection.number} / ${Math.max(1,Math.ceil(selection.count/selection.size))}${mini('nextpage','下一页','ChevronRight')}</div>`
   const max=Math.max(1,Math.ceil(xs.length/12));pn=Math.max(1,Math.min(pn,max))
   return fn(xs.slice((pn-1)*12,pn*12))+`<div class="pagination">共 ${xs.length} 条 ${mini('prev','上一页','ChevronLeft')}${pn} / ${max}${mini('nextpage','下一页','ChevronRight')}</div>`
 }
 function orders(){
-  const xs=filtered(),s=stats(xs)
+  const xs=filtered(),s=selection?.sum||stats(xs)
   return `<section><div class="bar">${search('订单号、客户、电话或批次')}${storeFilter()}<select id="filter" aria-label="筛选状态"><option value="">全部状态</option>${Object.entries(stages).map(([k,n])=>option(k,n,filter)).join('')}${option('partial','部分退货',filter)}${option('damage','破损退款',filter)}${option('waiting','售后待办',filter)}</select>${btn('resetFilter','重置','','link')}</div>
     <div class="summary">有效订单 <b>${s.count} 单</b> 已售 <b>${soldSummary(xs)}</b> 净收款 <b>${money(s.net,true)}</b></div>${paginate(xs,rows=>orderTable(rows))}</section>`
 }
 function partners(){
   const sup=page==='suppliers'
-  const debt=new Map(sup?supplierTotals(purchaseStats(db)).map(r=>[r.id,r]):[])
+  const debt=new Map(sup?(db.supplierSummary||supplierTotals(purchaseStats(db))).map(r=>[r.id,r]):[])
   const rows=db[page].filter(p=>[p.name,p.phone,p.contact,p.address,p.note].join(' ').toLowerCase().includes(keyword.trim().toLowerCase()))
   const bt=x=>`<td class="operations">${mini('editPartner','编辑','Pencil',x.id)}${mini('toggle',x.enabled?'停用':'启用',x.enabled?'Archive':'ArchiveRestore',x.id)}${mini('del','删除','Trash2',x.id)}</td>`
   return `<section><div class="bar">${search('名称、联系人、电话或地址')}<small>共 ${rows.length} 家 · ${sup?'报价变更只影响新订单':'显示当前执行政策，编辑可设协议外的默认值'}</small></div>`+
@@ -286,16 +340,23 @@ function dispatch(){
     }))}
     <p class="footnote">质检暂停的订单已排除。团购单由${btn('go','配送管理','Truck','link','data-page="fleet"')}安排发车。当天备货建议选择「仅待分货」。打印与导出保留当前日期、门店及状态筛选。</p></section>`
 }
+function periodStats(xs,ex){
+  if(!db.analysis)return stats(xs,ex)
+  const s={...db.analysis.sum},extra=stats([],ex).extra
+  s.profit-=extra;s.extra+=extra
+  return s
+}
 function finance(xs,ex,s){
+  const activity=db.analysis?.service
   const byTrip=expenseShares(db)
-  const recovery=xs.reduce((n,o)=>n+(o.lossCredit||0),0),reship=xs.reduce((n,o)=>n+(o.lossFee||0),0)
+  const recovery=activity?.recovery??xs.reduce((n,o)=>n+(o.lossCredit||0),0),reship=activity?.reship??xs.reduce((n,o)=>n+(o.lossFee||0),0)
   let costs=s.cost+s.fee+s.extra+recovery
   return kpis([['净销售额',money(s.net,true),'Wallet','mint',`退款 ${money(s.returned)}`],['商品及包装成本',money(s.cost,true),'ShoppingBag','blue',`商品 ${money(s.purchase)} · 包装 ${money(s.packaging,true)}`],['门店及其他费用',money(s.fee+s.extra+recovery,true),'ReceiptText','orange',`门店费用 ${money(s.fee)}`],['经营利润',money(s.profit,true),'ChartNoAxesCombined','violet',`利润率 ${s.net?(s.profit/s.net*100).toFixed(1)+'%':'—'}`]])+
-  `${xs.some(o=>o.services?.some(c=>c.ship))?`<p class="caseInfo">商品及包装成本已包含售后净成本变动 ${money(s.serviceCost,true)}。换货及混合售后补收 ${money(xs.reduce((n,o)=>n+swapCash(o).extra,0),true)}，退回 ${money(xs.reduce((n,o)=>n+swapCash(o).refund,0),true)}，按原单交付日统计。</p>`:''}<section><div class="secHead"><h2>门店收支</h2>${btn('export','导出明细','Download')}</div>${table(['门店','已收款','已退款','净销售额','采购成本','包装成本','门店费用','车次配送','补送运费','货损收回','扣配送后结余'],db.stores.map(p=>{
-    const orders=xs.filter(o=>o.store===p.id),x=stats(orders)
+  `${(activity?.ship??xs.some(o=>o.services?.some(c=>c.ship)))?`<p class="caseInfo">商品及包装成本已包含售后净成本变动 ${money(s.serviceCost,true)}。换货及混合售后补收 ${money(activity?.extra??xs.reduce((n,o)=>n+swapCash(o).extra,0),true)}，退回 ${money(activity?.refund??xs.reduce((n,o)=>n+swapCash(o).refund,0),true)}，按原单交付日统计。</p>`:''}<section><div class="secHead"><h2>门店收支</h2>${btn('export','导出明细','Download')}</div>${table(['门店','已收款','已退款','净销售额','采购成本','包装成本','门店费用','车次配送','补送运费','货损收回','扣配送后结余'],db.stores.map(p=>{
+    const orders=xs.filter(o=>o.store===p.id),x=db.analysis?.stores[p.id]||stats(orders)
     const delivery=ex.reduce((n,e)=>n+(byTrip.get(e.id)?.store===p.id?e.amount:0),0)
     if(!x.gross&&!delivery)return ''
-    return `<tr><td>${esc(p.name)}</td>${[x.gross,x.returned,x.net,x.purchase,x.packaging,x.fee,delivery,orders.reduce((n,o)=>n+(o.lossFee||0),0),orders.reduce((n,o)=>n+(o.lossCredit||0),0),x.profit-delivery].map(n=>`<td>${money(n,true)}</td>`).join('')}</tr>`
+    return `<tr><td>${esc(p.name)}</td>${[x.gross,x.returned,x.net,x.purchase,x.packaging,x.fee,delivery,x.reship??orders.reduce((n,o)=>n+(o.lossFee||0),0),x.recovery??orders.reduce((n,o)=>n+(o.lossCredit||0),0),x.profit-delivery].map(n=>`<td>${money(n,true)}</td>`).join('')}</tr>`
   }).filter(Boolean))}<div class="summary">总成本 <b>${money(costs,true)}</b> 经营利润 = 净销售额 − 总成本 + 已收赔偿与抵扣 ${money(recovery,true)}。总成本含补送运费 ${money(reship,true)}。</div></section>
   ${financeStore(db,from,to,money)}${financePurchases(db,from,to,money)}${financialProducts(xs)}${packBreakdown(xs)}
   <section><div class="secHead"><h2>其他支出 <small>${money(s.extra+recovery-reship,true)}</small></h2>${btn('newExpense','记录支出','Plus','link')}</div>${paginate(ex,rows=>table(['日期','支出类型','金额','备注','操作'],rows.map(e=>`<tr><td>${e.date}</td><td>${esc(e.category)}${e.channel?'<small>'+esc(sourceName(db,e.channel))+'</small>':''}</td><td>${money(e.amount,true)}</td><td>${esc(e.note)||'—'}</td><td>${byTrip.has(e.id)?btn('go','车次分摊','Truck','link','data-page="fleet"'):e.automatic?'<small>库存自动记账</small>':mini('editExpense','编辑','Pencil',e.id)+mini('del','删除','Trash2',e.id)}</td></tr>`)))}</section>
@@ -305,11 +366,43 @@ function books(){
   return `<section class="settings"><h2>当前使用 · ${esc(bookName())}</h2><p>各公司拥有独立账本。演示环境可使用虚构订单和商家练习。</p>
     <div class="setting"><div><b>公司与仓配</b><p>新增、切换公司，设置仓库和配送区域，查看同一环境的经营汇总。</p></div>${btn('go','切换公司','Warehouse','','data-page="network"')}</div>
     <div class="setting"><div><b>用户端与自提门店端</b><p>查看本机试用入口和正式门店访问码。</p></div><a href="/ports">打开双端入口 ↗</a></div>
-    <div class="setting"><div><b>切换到${book.startsWith('demo')?'正式':'演示'}账本</b><p>当前账本包含 ${db.orders.length} 笔订单、${db.suppliers.length} 家供应商和 ${db.stores.length} 家门店。</p></div>${btn('switch','切换账本','NotebookTabs')}</div>
-    <div class="setting"><div><b>从备份恢复</b><p>仅接受同一账本导出的 JSON。确认后将覆盖本账本，请先导出备份。JSON 不含司机任务与对账授权、轨迹和交货照片，整库备份需保存 SQLite。</p></div>${btn('import','选择备份','Upload')}<input hidden type="file" id="upload" accept=".json"></div>
+    <div class="setting"><div><b>切换到${book.startsWith('demo')?'正式':'演示'}账本</b><p>当前账本包含 ${orderCount} 笔订单、${db.suppliers.length} 家供应商和 ${db.stores.length} 家门店。</p></div>${btn('switch','切换账本','NotebookTabs')}</div>
+    <div class="setting"><div><b>从备份恢复</b><p>加密备份限同一安装、同一账本。请另存整站备份和恢复密钥。司机轨迹、照片、聊天记录和支付渠道凭证需用整站备份恢复。兼容小型旧 JSON。</p></div>${btn('import','选择备份','Upload')}<input hidden type="file" id="upload" accept=".xlbook,.json"></div>
     ${book.startsWith('demo')?`<div class="setting"><div><b>演示数据</b><p>恢复示例会重新生成近 21 天的虚构订单。</p></div><div class="actions">${btn('blank','清空演示','','danger')}${btn('demo','恢复示例','RotateCcw')}</div></div>`:''}</section>
     <section class="settings"><h2>记账说明</h2><p>新账本请先新增供应商和门店。商品可按不同单位计价。提货费仅按已勾选该费用的商品数量收取。</p><p>确认收款时自动扣减商品和包装耗材库存，进入分货清单。已分货的订单可登记提货。退差价保留备货数量，退货退款按所选商品减少备货。全退后移出分货清单，可分别选择保留无法追回的商品和耗材成本。</p><p>资金与对账按实际收付登记，启用前的历史金额仅供期初核对。请设置各账户期初余额及默认收付账户，日末核对实际余额。</p><p>销售额按交付日统计净收款，支出按登记日期归集。未核销订单的门店费用计入预计成本。核销后计入门店应付，退款按净收款重算，已多付部分从同店后续结算中扣回。系统不执行实际收付款。</p><p>本机版 · 数据文件 data/shop.sqlite · 备份含客户信息，请妥善保管。</p></section>`
 }
+let dimension='store',basis='closed'
+function periodDesk(){
+  const p=db.period,n=p.now,b=p.before
+  const tabs={store:'自提门店',product:'商品',trip:'配送车次',route:'配送线路',campaign:'团购',channel:'推广渠道',date:'交付日'}
+  const label=k=>{
+    if(!k)return '未归属'
+    if(p.dim==='route'){
+      const [start,ids,back]=JSON.parse(k)
+      return [start,...ids.map(storeName),...(back?[start]:[])].join(' → ')
+    }
+    if(p.dim==='date')return k
+    if(p.dim==='trip')return '车次 #'+k
+    const a=({campaign:db.campaigns,store:db.stores,product:db.products,channel:db.channels})[p.dim]
+    const x=a?.find(v=>v.id===k)
+    return x?.name||x?.title||String(k)
+  }
+  const m=v=>money(v,true)
+  const head=[tabs[p.dim],'计入订单','净销售额','退款','采购','包装','配送','佣金','提货费','独立报损','其他支出','已收赔偿','净利润','上期净利','增减']
+  const line=({key,now:x,before:y})=>[label(key),x.orders,...[x.net,x.refund,x.purchase,x.packaging,x.delivery,x.commission,x.pickup,x.writeOff,x.other,x.recovery,x.profit,y.profit,x.profit-y.profit].map(m)]
+  const update=async(dim,mode)=>{
+    const old=[dimension,basis];dimension=dim;basis=mode
+    if(await sync())render()
+    else [dimension,basis]=old
+  }
+  $('#pfActions').innerHTML='<select aria-label="分析维度" id="periodDim">'+Object.entries(tabs).map(([k,v])=>`<option value="${k}" ${k===p.dim?'selected':''}>${v}</option>`).join('')+'</select><label class="check"><input id="periodOpen" type="checkbox" '+(p.includeOpen?'checked':'')+'>含已付待提</label><button id="periodCsv">导出对比</button>'
+  $('#periodDim').onchange=e=>update(e.target.value,basis)
+  $('#periodOpen').onchange=e=>update(dimension,e.target.checked?'all':'closed')
+  $('#periodCsv').onclick=()=>csv([head,...p.rows.map(line)],tabs[p.dim]+'利润对比')
+  $('#view').innerHTML=kpis([['净销售额',m(n.net),'Wallet','mint','上期 '+m(b.net)],['采购及包装',m(n.purchase+n.packaging),'ShoppingBag','blue','配送费 '+m(n.delivery)],['经营净利润',m(n.profit),'ChartNoAxesCombined','violet','上期 '+m(b.profit)],['净利变化',m(n.profit-b.profit),'ReceiptText','orange','计入 '+n.orders+' 单']])+
+    `<section><div class="secHead"><h2>${tabs[p.dim]}利润对比</h2><small>${p.prior?'上期 '+p.prior.join(' 至 '):'所选日期无可比上期'}</small></div>${table(head,p.rows.map(r=>'<tr>'+line(r).map(v=>'<td>'+esc(String(v))+'</td>').join('')+'</tr>'))}<p class="footnote">费用按原入账日与商品行权重分摊。订单含多种商品时，各商品订单数不可直接相加。</p></section>`
+}
+
 function paint(){
   closeDaily();closeCare(page!=='care');closeDesk();closeForecast();closeBuy();closePayout()
   closePay();closeNotices();closeRecovery();closeMonitor();closeHA();closeCluster();closeMesh()
@@ -321,7 +414,7 @@ function paint(){
   if(page==='recovery')return mountRecovery({esc,table,panel,drawer,msg,warn})
   if(page==='network')return mountNetwork({db,book,company,esc,money,table,csv,panel,drawer,icon:I,commit,warn,go,msg,no})
   if(page==='advisor')return mountAdvisor({db,book,rev,esc,money,fen,panel,drawer,table,csv,icon:I,commit,warn,go,checkUpdates,
-    newStore:site=>{go('stores');editPartner(null,{name:(site.area+'自提点').slice(0,36),address:site.entry?.address||site.area})}})
+    newStore:async site=>{if(!await go('stores'))return;editPartner(null,{name:(site.area+'自提点').slice(0,36),address:site.entry?.address||site.area})}})
   if(page==='family')return mountFamily({db,book,panel,drawer,commit,esc,fen,money,table,csv,icon:I,warn,go,buy:id=>{openPeriodBuy(book,id);go('groups')}})
   if(page==='partners')return mountPartners({db,book,from,to,panel,drawer,commit,esc,fen,money,table,no,csv,icon:I,warn,settlementFields,bindTerms,go})
   if(page==='deals')return mountDeals({db,book,panel,drawer,commit,esc,fen,money,table,kpis,no,csv,icon:I,warn})
@@ -333,7 +426,8 @@ function paint(){
   if(page==='desk')return mountDesk({book,esc,icon:I,panel,confirmBox,msg,warn,orders:db.orders,no})
   deskBadge(book)
   if(page==='care')return mountCare({book,db,rev,esc,money,icon:I,msg,panel,commit,telMask,checkUpdates})
-  if(page==='cash')return mountCash({book,db,from,to,esc,money,fen,panel,confirmBox,commit,table,csv,msg,no,icon:I})
+  if(page==='cash')return mountCash({book,db,from,to,rev,exportPages,esc,money,fen,panel,confirmBox,commit,table,csv,msg,no,icon:I})
+  if(page==='profit'&&db.period)return periodDesk()
   if(page==='profit')return mountProfit({db,book,from,to,esc,money,panel,drawer,csv,no,icon:I})
   if(page==='late')return mountLate({db,book,esc,table,commit,panel,drawer,confirmBox,csv,no,money,linesPlain})
   if(page==='trace')return mountTrace({db,book,esc,table,commit,panel,drawer,confirmBox,csv,no})
@@ -342,16 +436,16 @@ function paint(){
   if(page==='motor')return mountMotor({db,book,rev,esc,money,fen,commit,panel,drawer,table,csv,warn,msg,go})
   if(page==='drivers')return mountDrivers({db,book,rev,esc,money,commit,panel,drawer,warn,msg,go,checkUpdates})
   if(page==='maps')return mountMap({db,book,rev,esc,money,table,commit,panel,drawer,warn,msg,go})
-  if(page==='fleet')return mountFleet({db,book,rev,go,esc,money,fen,table,commit,panel,drawer,confirmBox,warn,msg,csv,no,linesText,linesPlain})
-  if(page==='groups')return mountGroups({db,book,esc,money,fen,table,commit,panel,confirmBox,warn,csv,drawer,linesText})
-  if(page==='payout')return mountPayout({db,book,esc,money,fen,table,kpis,commit,panel,warn,csv})
-  if(page==='purchase')return mountBuy({db,rev,book,esc,money,fen,no,table,kpis,commit,panel,msg,warn,csv,icon:I,go,printList})
+  if(page==='fleet')return mountFleet({refreshWindow,db,book,rev,go,esc,money,fen,table,commit,panel,drawer,confirmBox,warn,msg,csv,no,linesText,linesPlain})
+  if(page==='groups')return mountGroups({refreshWindow,db,book,esc,money,fen,table,commit,panel,confirmBox,warn,csv,drawer,linesText})
+  if(page==='payout')return mountPayout({db,book,saveStream,esc,money,fen,table,kpis,commit,panel,warn,csv})
+  if(page==='purchase')return mountBuy({refreshWindow,saveStream,db,rev,book,esc,money,fen,no,table,kpis,commit,panel,msg,warn,csv,icon:I,go,printList})
   if(page==='forecast')return mountForecast({book,esc,csv,panel,warn,msg,icon:I})
   if(page==='daily')return mountDaily({book,esc,money,icon:I,go:(target,day,next)=>{
     if(['dispatch','orders','finance'].includes(target))from=to=target==='finance'?day:next
     go(target==='customers'?'care':target)
   },msg,saveFile,bookName:bookName()})
-  const xs=all(),ex=fees(),s=stats(xs,ex)
+  const xs=all(),ex=fees(),s=periodStats(xs,ex)
   $('#view').innerHTML=({requests:requestBoard,products,inventory,materials,customers,after,home:dashboard,orders,dispatch,finance,suppliers:partners,stores:partners,books})[page](xs,ex,s)
   chartHover()
   if(page==='customers')customerFilterEvents()
@@ -359,24 +453,162 @@ function paint(){
   const input=$('#search')
   if(input)input.oninput=e=>{
     if(e.isComposing)return
-    keyword=input.value;pn=1;const pos=input.selectionStart;paint();$('#search').focus();$('#search').setSelectionRange(pos,pos)
+    keyword=input.value;pn=1;const pos=input.selectionStart;rerun();$('#search').focus();$('#search').setSelectionRange(pos,pos)
   }
-  if(input)input.oncompositionend=()=>{keyword=input.value;pn=1;paint();$('#search').focus()}
-  if($('#point'))$('#point').onchange=e=>{point=e.target.value;pn=1;paint()}
-  if($('#shipment'))$('#shipment').onchange=e=>{shipment=e.target.value;paint()}; if($('#filter'))$('#filter').onchange=e=>{filter=e.target.value;pn=1;paint()}
+  if(input)input.oncompositionend=()=>{keyword=input.value;pn=1;rerun();$('#search').focus()}
+  if($('#point'))$('#point').onchange=e=>{point=e.target.value;pn=1;rerun()}
+  if($('#shipment'))$('#shipment').onchange=e=>{shipment=e.target.value;paint()}; if($('#filter'))$('#filter').onchange=e=>{filter=e.target.value;pn=1;rerun()}
   if($('#upload'))$('#upload').onchange=async e=>{
     const f=e.target.files[0];if(!f)return
     try{
+      if(/\.xlbook$/i.test(f.name)){
+        const url=bookURL()
+        return confirmBox('恢复'+esc(bookName()),'将覆盖本账本并清除对应司机授权、轨迹、交货照片、聊天记录和旧预测。请先备份现有数据。',async v=>{
+          if(busy)return
+          busy=true
+          try{
+            const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-XLX-Confirm':encodeURIComponent(v.secret)},body:f})
+            const x=await r.json()
+            if(!r.ok)throw Error(x.error)
+            ask.close();busy=false
+            if(await sync()){render();msg('已恢复 '+x.orders+' 笔订单')}
+          }catch(e){warn(e.message)}finally{busy=false}
+        },'确认覆盖',true,input('secret','店主密码','','type="password" autocomplete="current-password" required'))
+      }
+      if(f.size>=14*1024*1024)return warn('旧 JSON 请使用旧版离线迁移。新版请选择 .xlbook 加密备份')
       const data=JSON.parse(await f.text())
       if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36].includes(data.version)||data.book!==book||!Array.isArray(data.db?.orders))throw Error()
       confirmBox('恢复'+esc(bookName()),`将用备份中的 ${data.db.orders.length} 笔订单及其他资料替换当前账本。对应账本的司机授权、轨迹、异常、交货照片及客服聊天记录会清除，常见问题保留。旧预测记录会清除，旧日报会按新数据补算，请先保存所需日报和现有数据。`,()=>commit({op:'restore',data},'账本已恢复'),'确认覆盖',true)
-    }catch{msg('请使用本系统当前账本导出的 JSON 文件')}
-    e.target.value=''
+    }catch{msg('请使用本系统当前账本导出的备份')}finally{e.target.value=''}
   }
+}
+const bookURL=()=>'/book-stream/'+book+'?rev='+rev
+async function targetFile(name){
+  if(window.showSaveFilePicker){
+    const handle=await window.showSaveFilePicker({suggestedName:name})
+    return {out:await handle.createWritable(),finish:async()=>{},cleanup:()=>{}}
+  }
+  // OPFS keeps large fallback downloads out of the JavaScript heap.
+  if(navigator.storage?.getDirectory){
+    const dir=await navigator.storage.getDirectory(),key='xlx-'+crypto.randomUUID()
+    const handle=await dir.getFileHandle(key,{create:true})
+    const remove=()=>dir.removeEntry(key).catch(()=>{})
+    if(handle.createWritable){
+      return {out:await handle.createWritable(),cleanup:remove,finish:async()=>{
+        const a=document.createElement('a'),url=URL.createObjectURL(await handle.getFile())
+        a.href=url;a.download=name;a.click()
+        setTimeout(()=>{URL.revokeObjectURL(url);remove()},120000)
+      }}
+    }
+    await remove()
+  }
+  throw Error('当前浏览器无法流式保存，请在本机 Chrome 或 Edge 打开后台')
+}
+async function saveStream(url,name,transform){
+  let target
+  try{
+    target=await targetFile(name)
+    const r=await fetch(url)
+    if(!r.ok)throw Error((await r.json()).error)
+    const stream=transform?transform(r.body):r.body
+    await stream.pipeTo(target.out)
+    await target.finish()
+    return true
+  }catch(e){
+    if(target){await target.out.abort().catch(()=>{});target.cleanup()}
+    if(e.name!=='AbortError')warn(e.message)
+    return false
+  }
+}
+async function downloadBook(){
+  if(await saveStream(bookURL(),'乡里鲜-'+book+'-'+dateStr()+'-r'+rev+'.xlbook'))msg('已导出加密账本，请保留整站备份')
+}
+function encodeCSV(rows){
+  const cell=v=>'"'+(typeof v==='string'&&/^[\s]*[=+@\-\t\r]/.test(v)?"'":'')+String(v??'').replaceAll('"','""')+'"'
+  return rows.map(row=>row.map(cell).join(',')+'\r\n').join('')
+}
+async function exportPages(name,load,rows){
+  let target
+  const original=db,version=rev,source=book,view=page
+  try{
+    busy=true
+    target=await targetFile(name+'-'+dateStr()+'.csv')
+    const writer=target.out.getWriter(),encoder=new TextEncoder()
+    try{
+      let n=0,expected
+      for(let part=1;;part++){
+        const data=await load(part)
+        if(db!==original||rev!==version||book!==source||page!==view||data.rev!==version)throw Error('数据或页面已变化，请重新导出')
+        const pack=rows(data)
+        expected??=pack.count
+        if(expected!==pack.count||pack.rows.length<2&&n<expected)throw Error('导出中断，请重试')
+        await writer.write(encoder.encode((part===1?'\uFEFF':'')+encodeCSV(pack.rows.slice(part===1?0:1))))
+        n+=pack.rows.length-1
+        if(n===expected)break
+        if(n>expected)throw Error('导出条数不符')
+      }
+      await writer.close()
+      await target.finish();msg('已导出 '+n+' 条')
+    }finally{writer.releaseLock()}
+  }catch(e){
+    if(target){await target.out.abort().catch(()=>{});target.cleanup()}
+    if(e.name!=='AbortError')warn(e.message)
+  }finally{busy=false}
+}
+function exportCases(){
+  const args=panelURL(book,1),original=db,source=book
+  return exportPages(pages[page][0],async n=>{
+    if(panelURL(source,1)!==args)throw Error('筛选已变化，请重新导出')
+    const r=await fetch(panelURL(source,n)+'&batch=1')
+    const data=await r.json()
+    if(!r.ok)throw Error(data.error)
+    return data
+  },data=>{
+    try{db=data.db;return {count:data.selection.count,rows:page==='requests'?requestRowsCSV():caseCSV()}}
+    finally{db=original}
+  })
+}
+
+async function exportOrders(){
+  const name=bookName()+'-'+pages[page][0]+'-'+dateStr()+'.csv',finance=page==='finance'
+  const params=new URLSearchParams({kind:'batch',from,to,rev,...(finance?{}:{keyword,filter,point})})
+  const original=db,version=rev,source=book
+  let carry='',finished=false,count=0
+  busy=true
+  try{
+    const ok=await saveStream('/export/'+source+'?'+params,name,stream=>stream.pipeThrough(new TextDecoderStream()).pipeThrough(new TransformStream({
+      start(controller){controller.enqueue('\uFEFF'+encodeCSV(orderRows([])))},
+      transform(text,controller){
+        if(book!==source||rev!==version||db!==original)throw Error('页面已切换，请重新导出')
+        const lines=(carry+text).split('\n')
+        carry=lines.pop()
+        for(const line of lines){
+          const item=JSON.parse(line)
+          if(item.end){finished=true;continue}
+          count+=item.orders.length
+          try{
+            db={...original,...item}
+            controller.enqueue(encodeCSV(orderRows(item.orders).slice(1)))
+          }finally{db=original}
+        }
+      },
+      flush(controller){
+        if(!finished||carry||!finance&&count!==selection.count||finance&&db.analysis&&count!==db.analysis.count)throw Error('导出未完成，请重试')
+        if(finance)controller.enqueue(encodeCSV(report().slice(1+all().length)))
+      }
+    })).pipeThrough(new TextEncoderStream()))
+    if(ok)msg('已导出 '+count+' 笔订单')
+  }finally{busy=false}
 }
 function saveFile(content,name,type){
   const a=document.createElement('a'),url=URL.createObjectURL(new Blob([content],{type}))
   a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
+}
+function orderRows(xs){
+  return [['交付日','订单号','客户','客户来源','访问入口','门店','商品','状态','原始应收','累计实收','退款','净收款','进货成本','包装成本','商品及包装成本','门店费用','补送运费','货损赔偿与抵扣','扣其他支出前结余','批次及供应商（原单）','剩余分货耗材','备注','原单商品','逐笔退货退款','售后净成本变动（已计入）','补发换货与混合售后记录','其中换货及混合售后补收','其中换货及混合售后退款','配送车次','配送分摊（计入其他支出）'],...xs.map(o=>{
+    let t=total(o)
+    return [o.date,no(o),o.customer,sourceName(db,lookup(db.customers,o.customerId)?.origin),o.web?.promo?sourceName(db,o.web.promo):'',lookup(db.stores,o.store).name,linesPlain(o),stages[o.status],...[t.sum-swapCash(o).extra,t.gross,o.returned,t.net,t.purchase,t.packaging,t.cost,t.fee,o.lossFee||0,o.lossCredit||0,t.profit].map(n=>n/100),originalLines(o).map(l=>[l.name,l.batch,lookup(db.suppliers,l.supplier).name,l.qty+l.unit].join(' ')).join(' / '),supplyText(o),o.note,originalLines(o).map(l=>l.name+' × '+unitBreakdown(l)).join('，'),(o.returns||[]).filter(e=>e.kind!=='swap').map(e=>[e.date,returnSummary(o,e),backText(o,e),'退 '+money(e.amount,true),e.note].filter(Boolean).join(' · ')).join(' / '),t.serviceCost/100,(o.services||[]).map(c=>[c.date,kinds[c.kind],caseLabel(c),caseTitle(o,c),isSwap(c)?settledText(c):'',caseNotes(o,c)].filter(Boolean).join(' · ')).join(' / '),swapCash(o).extra/100,swapCash(o).refund/100,...(shipped(db,o.id)?[tripNo(shipped(db,o.id)),shares(shipped(db,o.id)).find(r=>r.id===o.id).cost/100]:['',0])]
+  })]
 }
 function report(){
   if(page==='after')return caseCSV()
@@ -387,11 +619,8 @@ function report(){
     if(tab==='sup')return [procurement,...supplierRows()]
     return [['日期','门店','订单号','客户','商品及数量','包装耗材','状态','备注','待办售后（请在原单确认）'],...groups().flatMap(g=>g.orders.map(o=>[o.date,g.store.name,no(o),o.customer,linesPlain(o),supplyText(o),stages[o.status],o.note,pendingText(o.customerId)]))]
   }
-  let xs=page==='orders'?filtered():all(),ex=fees(),s=stats(xs,ex)
-  const rows=[['交付日','订单号','客户','客户来源','访问入口','门店','商品','状态','原始应收','累计实收','退款','净收款','进货成本','包装成本','商品及包装成本','门店费用','补送运费','货损赔偿与抵扣','扣其他支出前结余','批次及供应商（原单）','剩余分货耗材','备注','原单商品','逐笔退货退款','售后净成本变动（已计入）','补发换货与混合售后记录','其中换货及混合售后补收','其中换货及混合售后退款','配送车次','配送分摊（计入其他支出）'],...xs.map(o=>{
-    let t=total(o)
-    return [o.date,no(o),o.customer,sourceName(db,lookup(db.customers,o.customerId)?.origin),o.web?.promo?sourceName(db,o.web.promo):'',lookup(db.stores,o.store).name,linesPlain(o),stages[o.status],...[t.sum-swapCash(o).extra,t.gross,o.returned,t.net,t.purchase,t.packaging,t.cost,t.fee,o.lossFee||0,o.lossCredit||0,t.profit].map(n=>n/100),originalLines(o).map(l=>[l.name,l.batch,lookup(db.suppliers,l.supplier).name,l.qty+l.unit].join(' ')).join(' / '),supplyText(o),o.note,originalLines(o).map(l=>l.name+' × '+unitBreakdown(l)).join('，'),(o.returns||[]).filter(e=>e.kind!=='swap').map(e=>[e.date,returnSummary(o,e),backText(o,e),'退 '+money(e.amount,true),e.note].filter(Boolean).join(' · ')).join(' / '),t.serviceCost/100,(o.services||[]).map(c=>[c.date,kinds[c.kind],caseLabel(c),caseTitle(o,c),isSwap(c)?settledText(c):'',caseNotes(o,c)].filter(Boolean).join(' · ')).join(' / '),swapCash(o).extra/100,swapCash(o).refund/100,...(shipped(db,o.id)?[tripNo(shipped(db,o.id)),shares(shipped(db,o.id)).find(r=>r.id===o.id).cost/100]:['',0])]
-  })]
+  let xs=page==='orders'?filtered():all(),ex=fees(),s=periodStats(xs,ex)
+  const rows=orderRows(xs)
   if(page==='finance')rows.push([],['日期','支出分类','金额（元）','备注','推广渠道'],...ex.map(e=>[e.date,e.category,e.amount/100,e.note,e.channel?sourceName(db,e.channel):'']),[],['净销售额','采购','包装成本','门店费','其他支出（含补送运费，减已收赔偿与抵扣）','经营利润'],[s.net,s.purchase,s.packaging,s.fee,s.extra,s.profit].map(n=>n/100))
   if(page==='finance')rows.push([],...productReport(xs),[],...packReport(xs))
   return rows
@@ -426,9 +655,9 @@ function confirmBox(title,description,cb,label='确认',danger=false,custom=''){
 }
 function range(){
   const list=[['今天',today,today],['近 7 天',week,today],['近 30 天',shift(today,-29),today],['本月',today.slice(0,8)+'01',today],['全部日期','2000-01-01','2099-12-31']]
-  const choose=(a,b)=>{
+  const choose=async(a,b)=>{
     if(!valid(a)||!valid(b)||a>b)return warn('请检查起止日期')
-    from=a;to=b;pn=1;ask.close();render()
+    from=a;to=b;pn=1;ask.close();if(await sync())render()
   }
   confirmBox('选择日期范围',page==='cash'?'按资金日期筛选流水和收支。余额及应收应付按当前状态显示。':page==='channels'?'按首访日统计访客，按建档日统计新增，按交付日统计订单，按支出日统计费用。':'按交付日统计订单，按支出日期统计费用。',v=>choose(v.start,v.end),'应用',false,`<div class="actions presets">${list.map(([n],i)=>btn('preset',n,'','','data-id="'+i+'"')).join('')}</div><div class="formgrid">${input('start','开始日期',from,'type="date" required')}${input('end','结束日期',to,'type="date" required')}</div>`)
   $$('[data-act=preset]',ask).forEach((b,i)=>b.onclick=()=>choose(...list[i].slice(1)))
@@ -569,7 +798,7 @@ function editOrder(id,chosen){
   const overrides=()=>[...changes].map(([material,qty])=>({material,qty}))
   const current=lookup(db.customers,chosen||o.customerId)
   if(!id)for(const [k,label] of [['suppliers','供应商'],['stores','门店']]){
-    if(!db[k].some(s=>s.enabled))return confirmBox('先设置'+label,`当前没有启用的${label}。添加后即可录入订单。`,()=>{ask.close();go(k);editPartner()},'新增'+label)
+    if(!db[k].some(s=>s.enabled))return confirmBox('先设置'+label,`当前没有启用的${label}。添加后即可录入订单。`,async()=>{ask.close();if(await go(k))editPartner()},'新增'+label)
   }
   panel(id?'编辑订单':'新建订单',`${orderCustomerUI(current)}<div class="formgrid">
 
@@ -814,7 +1043,7 @@ function refund(id){
     `${online(db,o.id)?'':fundPicker(db,esc,'refund')}${amount('amount','本次退款（元）',t.net/100,.01,t.net/100)}<label class="check"><input name="lost" type="checkbox" ${o.status!=='paid'?'checked':''}>全退后商品不回库，保留采购成本</label>${(o.returns?returnState(o).supplies.some(m=>m.open):hasPicks(o))?`<label class="check"><input name="materialsLost" type="checkbox" ${o.status!=='paid'?'checked':''}>全退后剩余耗材不回库，保留对应成本</label><small>已用掉的包装请勾选。未勾选时，剩余耗材退回原批次。</small>`:''}`)
 }
 async function start(newBook=book,initialPage="home"){
-  if(await sync(null,newBook)){go(initialPage)}
+  if(await go(initialPage,newBook))return
   else if(!db)el.innerHTML=`<div class="blank">无法读取本地账本。${btn('reload','重新连接','RefreshCw')}</div>`
 }
 document.addEventListener('click',async e=>{
@@ -853,7 +1082,8 @@ if(a==='people'||a==='areas'){crm.mode=a==='areas'?'areas':'list';pn=1;return pa
     if(drawer.open)drawer.close()
     selectCare(id,book);return go('care')
   }
-  if(a==='profile')return profile(id)
+  if(a==='profileNext'||a==='profilePrev')return profile(id,Number($('#customerPg').textContent)+(a==='profileNext'?1:-1))
+  if(a==='profile'){if(page!=='customers'){drawer.close();if(!await go('customers'))return}return profile(id)}
   if(a==='buyAgain')return editOrder(undefined,id)
   if(a==='switchCustomer')return chooseCustomer()
   if(a==='asNew'){fillCustomer();return ask.close()}
@@ -881,19 +1111,15 @@ if(a==='people'||a==='areas'){crm.mode=a==='areas'?'areas':'list';pn=1;return pa
     focusProfit(dim,id)
     return go('profit')
   }
-  if(a==='lateRules'){go('late');return document.querySelector('#lateActions [data-late=rules]').click()}
+  if(a==='lateRules'){if(!await go('late'))return;return document.querySelector('#lateActions [data-late=rules]').click()}
   if(a==='go'){if(drawer.open)drawer.close();return go(b.dataset.page)}
   if(a==='books')return go('books')
   if(a==='switch')return start(book.startsWith('demo')?'live':'demo')
-  let exportHits
+  if(a==='backup'&&!site.lab)return downloadBook()
   if(a==='backup')try{
-    const source=book
     await team({action:'export',book,rev})
-    const snapshot=await channelRequest(source)
-    if(book!==source||snapshot.rev!==rev)return warn('账本已更新，请刷新后重新导出')
-    exportHits=snapshot.hits
+    return await saveStream('/export/'+book+'?kind=backup&rev='+rev,'乡里鲜-'+bookName()+'-'+dateStr()+'.json')
   }catch(e){return warn(e.message)}
-  if(a==='backup')return saveFile(JSON.stringify({version:36,hits:exportHits,book,db:{...db,losses:db.losses||[],transit:db.transit||{moves:[],splits:[]},schedule:db.schedule||emptySchedule(),motor:db.motor||emptyMotor(),routing:db.routing||null,network:db.network||emptyNetwork(),strategy:db.strategy||emptyStrategy(),family:db.family||emptyFamily(),partners:db.partners||emptyPartners(),deals:db.deals||emptyDeals(),channels:db.channels||[],funds:exportFunds(db,total),pickup:db.pickup||emptyPickup(),quality:db.quality||{gate:false,events:[]},trips:db.trips||[],campaigns:db.campaigns||[],storeVersion:1,storeBills:db.storeBills||[],termsVersion:1,settlements:db.settlements||[],settlementVersion:1,purchases:db.purchases||[]}}),'乡里鲜-'+bookName()+'-'+dateStr()+'.json','application/json')
   if(a==='import')return $('#upload').click()
   if(['demo','blank'].includes(a)){
     const blank=a==='blank'
@@ -903,7 +1129,9 @@ if(a==='people'||a==='areas'){crm.mode=a==='areas'?'areas':'list';pn=1;return pa
   if(a==='metric'){metric=b.dataset.key;paint();return}
   if(a==='disp'){tab=b.dataset.key;paint();return}
   if(a==='resetFilter')return go(page)
-  if(a==='prev'||a==='nextpage'){pn+=a==='prev'?-1:1;return paint()}
+  if(a==='prev'||a==='nextpage'){pn+=a==='prev'?-1:1;return rerun()}
+  if(a==='export'&&db.queue)return exportCases()
+  if(a==='export'&&(page==='orders'&&selection||page==='finance')&&(!site.lab||db.analysis||selection))return exportOrders()
   if(a==='export')return csv(report(),(page==='customers'&&crm.mode==='areas'?'小区分析':pages[page][0])+(page==='dispatch'&&tab==='sup'?'-采购':''))
   if(a==='print')return printList(report(),tab==='stores'?'分货清单':'采购清单')
   if(a==='printStore'){
@@ -911,7 +1139,17 @@ if(a==='people'||a==='areas'){crm.mode=a==='areas'?'areas':'list';pn=1;return pa
     return printList(report().filter((row,i)=>!i||row[1]===name),name+' · 分货单')
   }
   if(a==='newPartner'||a==='editPartner')return editPartner(id)
-  if(a==='newOrder'||a==='editOrder')return editOrder(id)
+  if(a==='newOrder'||a==='editOrder'){
+    if(selection){
+      busy=true
+      try{
+        const r=await fetch(panelURL(book)+'&edit=1'),data=await r.json()
+        if(!r.ok||data.rev!==rev)return warn('数据已更新，请刷新后编辑')
+        db.customers=data.db.customers
+      }catch(e){return warn(e.message)}finally{busy=false}
+    }
+    return editOrder(id)
+  }
   if(a==='newExpense'||a==='editExpense')return editExpense(id)
   if(a==='mixCase')return multiForm(id,undefined,true)
   if(a==='multiCase')return multiForm(id)
@@ -927,7 +1165,19 @@ if(a==='people'||a==='areas'){crm.mode=a==='areas'?'areas':'list';pn=1;return pa
   if(a==='weighChicken')return productForm('chicken',true)
   if(a==='weightForm')return weightForm(o,{db,h:esc,no,panel,drawer,confirmBox,commit,warn,book})
   if(a==='undoWeight')return confirmBox('撤销本次称重','恢复预订数量，重新录入实重。已收退的差价不能撤销。',()=>commit({op:'unweigh',id,delta:o.weigh.delta,at:o.weigh.at},'已撤销，请重新称重'),'确认撤销',true)
-  if(a==='detail')return details(id)
+  if(a==='detail'){
+    if(db.queue||db.period||db.profileRows||['cash','payout','deals','desk','motor'].includes(page)){
+      busy=true
+      try{
+        const r=await fetch('/panel/'+book+'?page=orders&one='+id),x=await r.json()
+        if(!r.ok||x.rev!==rev||x.db.orders[0]?.id!==id)return warn('原订单已更新，请刷新后查看')
+        // Keep the source page's closure intact. Drawer actions need the
+        // complete order context and are refreshed on the next commit.
+        db=x.db;db.paidOnline=x.paidOnline
+      }catch(e){return warn(e.message)}finally{busy=false}
+    }
+    return details(id)
+  }
   if(a==='storeList')return storeList(id)
   if(a==='returnItems')return returnForm(id)
   if(a==='refund')return refund(id)
@@ -955,7 +1205,7 @@ const crm={mode:'list',area:null,origin:'',sort:'latest'}
 function resetCustomers(mode='list'){
   crm.mode=mode;crm.area=null;crm.origin='';crm.sort='latest';keyword=filter='';pn=1
 }
-const crmRows=()=>profiles(db)
+const crmRows=()=>db.profileRows||profiles(db)
 const getProfile=id=>lookup(crmRows(),id)
 const communityName=name=>esc(name)||'<small>未登记</small>'
 const telMask=p=>{const digits=String(p||'').replace(/\D/g,'');return !p?'':digits.length<7?'****':digits.slice(0,3)+'****'+digits.slice(-4)}
@@ -1010,9 +1260,9 @@ function customersCSV(){
   return [['客户编号','客户称呼','电话（脱敏）','所在小区','客户来源','购买次数（单）','购买日数','复购','商品、销量及单数','累计消费（元）','客单价（元）','首次购买','上次购买','距今天数','平均间隔天数','未来已收款订单数','最后回访','下次回访','不打扰','售后记录数','待处理售后'],...rows.map(c=>['C'+c.id,c.name,telMask(c.phone),c.community,sourceName(db,c.origin),c.count,c.days,c.repeat?'是':'否',historyProducts(c),c.net/100,c.average/100,c.first,c.last,c.gap??'',c.interval??'',c.booked,c.visits[0]?.date||'',c.next,c.quiet?'是':'否',serviceRows(c.orders).length,pendingText(c.id)])]
 }
 function customerFilterEvents(){
-  if($('#crmOrigin'))$('#crmOrigin').onchange=e=>{crm.origin=e.target.value;pn=1;paint()}
-  if($('#community'))$('#community').onchange=e=>{crm.area=e.target.value?e.target.value.slice(1):null;pn=1;paint()}
-  if($('#crmSort'))$('#crmSort').onchange=e=>{crm.sort=e.target.value;pn=1;paint()}
+  if($('#crmOrigin'))$('#crmOrigin').onchange=e=>{crm.origin=e.target.value;pn=1;rerun()}
+  if($('#community'))$('#community').onchange=e=>{crm.area=e.target.value?e.target.value.slice(1):null;pn=1;rerun()}
+  if($('#crmSort'))$('#crmSort').onchange=e=>{crm.sort=e.target.value;pn=1;rerun()}
 }
 function customerForm(id){
   const c=lookup(db.customers,id)||{}
@@ -1037,11 +1287,19 @@ function customerForm(id){
 function areasList(){
   return `<datalist id="areas">${[...new Set(db.customers.map(x=>x.community).filter(Boolean))].map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist>`
 }
-function profile(id){
-  const c=getProfile(id)
+async function profile(id,part=1){
+  let c=getProfile(id)
+  if(c&&db.profileRows){
+    try{
+      const res=await fetch('/panel/'+book+'?page=customers&customer='+id+'&cp='+part)
+      const x=await res.json()
+      if(!res.ok||x.rev!==rev)return warn('客户数据已变化，请刷新再试')
+      c={...c,orders:x.db.orders}
+    }catch(e){return warn(e.message)}
+  }
   if(!c)return
   const purchases=c.orders.filter(o=>total(o).active&&o.date<=dateStr())
-  const store=purchases[0]?.store
+  const store=c.lastStore||purchases[0]?.store
   const stage=c.repeat?'复购客户':c.count?'首购客户':c.booked?'已预订':'暂无成交'
   panel('客户档案 · C'+id,`<div class="identity"><div class="personAvatar">${esc(Array.from(c.name)[0])}</div><div><h2>${esc(c.name)} <span class="badge ${c.repeat?'done':'packed'}">${stage}</span></h2>
   <p>${communityName(c.community)}　${esc(c.phone)||'未登记电话'} · 来源 ${esc(sourceName(db,c.origin))}</p></div>${cbutton('editCustomer','编辑',id,'right','Pencil')}</div>
@@ -1052,7 +1310,7 @@ function profile(id){
   ${customerDeals(db,c,esc,money)}${customerCases(c.orders)}
   <div class="subhead"><b>回访记录 · ${c.visits.length}</b>${cbutton('viewCare','维护建议',id,'link','NotebookTabs')}${c.quiet?'<small>已设置不打扰</small>':cbutton('follow','登记回访',id,'link','Plus')}</div>
   <div class="visits">${c.visits.map(x=>`<div><small>${x.date}${x.outcome?' · '+visitOutcomes[x.outcome]:''}</small><span>${esc(x.text)}${x.next?' · 约定 '+x.next+' 再联系':''}</span></div>`).join('')||'<small>暂无回访记录</small>'}</div>
-  <div class="subhead"><b>全部订单 · ${c.orders.length}</b><small>按交付日期倒序</small></div>
+  <div class="subhead"><b>全部订单 · ${c.orderCount??c.orders.length}</b>${c.orderCount>25?'<span>'+(part>1?cbutton('profilePrev','上一页',id,'link'):'')+' 第 <b id="customerPg">'+part+'</b> 页 '+(part*25<c.orderCount?cbutton('profileNext','下一页',id,'link'):'')+'</span>':''}<small>按交付日期倒序</small></div>
   ${table(['交付日期','门店','商品','净收款','状态','操作'],c.orders.map(o=>`<tr><td>${o.date}${o.date>dateStr()&&total(o).active?'<small> 预订</small>':''}</td><td>${storeName(o.store)}</td><td class="wrapCell">${linesText(o)}</td><td>${money(total(o).net,true)}</td><td>${orderFlag(o)}${o.returns&&o.status!=='refund'?'<small class="block">'+(o.services?.some(c=>c.kind==='mixed'&&c.ship)?'混合售后':o.returns.some(e=>e.kind==='swap')?'已换货':'部分退款')+'</small>':''}</td><td>${cbutton('detail','详情',o.id)}</td></tr>`),'historyTable')}
   <div class="subhead">${db.customers.length>1?cbutton('mergeCustomer','合并重复档案',id,'link muted'):'<span></span>'}${!c.orders.length&&!c.visits.length?cbutton('delCustomer','删除空档案',id,'danger','Trash2'):''}</div>`,null,'',cbutton('buyAgain','为客户开单',id,'primary','Plus'),true)
 }
@@ -1156,7 +1414,7 @@ function filterStockValues(){
 function inventoryListeners(){
   for(const [id,field] of [['stockKind','kind'],['stockSupplier','supplier'],['stockCategory','category'],['stockState','state']]){
     const e=$('#'+id)
-    if(e)e.onchange=()=>{inv[field]=e.value;pn=1;paint()}
+    if(e)e.onchange=()=>{inv[field]=e.value;pn=1;rerun()}
   }
 }
 function products(){
@@ -1264,9 +1522,9 @@ function movementTable(rows){
 
 function receiving(kind){
   const items=db.products.filter(p=>p.enabled&&p.tracked)
-  if(!items.length)return confirmBox('先设置库存商品','请建立一种销售方式为“库存销售”的商品。',()=>{ask.close();go('products');productForm()},'新增商品')
+  if(!items.length)return confirmBox('先设置库存商品','请建立一种销售方式为“库存销售”的商品。',async()=>{ask.close();if(await go('products'))productForm()},'新增商品')
   const suppliers=db.suppliers.filter(x=>x.enabled)
-  if(!suppliers.length)return confirmBox('先添加供应商','每次入库需要登记实际供货方。',()=>{ask.close();go('suppliers');editPartner()},'新增供应商')
+  if(!suppliers.length)return confirmBox('先添加供应商','每次入库需要登记实际供货方。',async()=>{ask.close();if(await go('suppliers'))editPartner()},'新增供应商')
   const item=lookup(items,kind)||items[0]
   panel('采购入库',`<div class="formgrid">${whField(db,esc)}${select('kind','商品 / 单位',skuOpts(items,item.id))}
     ${select('supplier','供货方',options(suppliers,item.preferred))}
@@ -1372,16 +1630,16 @@ function historyProducts(c,times=true){
   return Object.values(c.items).map(x=>x.name+' '+x.qty+' '+x.unit+(times?'（'+x.times+' 单）':'')).join('，')||'—'
 }
 function soldSummary(orders){
-  const items=productSales(orders).filter(x=>x.qty>0)
+  const items=(selection?.sales||productSales(orders)).filter(x=>x.qty>0)
   return esc(unitsText(items))
 }
-const productReport=xs=>[['商品','净销量','单位','净销售额','销货成本','其中包装成本','商品毛利'],...productSales(xs).map(p=>[p.name,p.qty,p.unit,p.net/100,p.cost/100,p.packaging/100,(p.net-p.cost)/100])]
+const productReport=xs=>[['商品','净销量','单位','净销售额','销货成本','其中包装成本','商品毛利'],...(db.analysis?.sales||productSales(xs)).map(p=>[p.name,p.qty,p.unit,p.net/100,p.cost/100,p.packaging/100,(p.net-p.cost)/100])]
 function financialProducts(xs){
   return `<section><div class="secHead"><h2>商品毛利</h2><small>共用耗材成本按关联商品金额分摊，未扣门店费及其他支出</small></div>
-    ${table(['商品','净销量','净销售额','销货成本','其中包装成本','商品毛利','毛利率'],productSales(xs).map(x=>`<tr><td>${esc(x.name)}</td><td>${x.qty} ${esc(x.unit)}</td><td>${money(x.net,true)}</td><td>${money(x.cost,true)}</td><td>${money(x.packaging,true)}</td><td class="${x.net<x.cost?'neg':'greenText'}">${money(x.net-x.cost,true)}</td><td>${x.net?((x.net-x.cost)*100/x.net).toFixed(1)+'%':'—'}</td></tr>`))}</section>`
+    ${table(['商品','净销量','净销售额','销货成本','其中包装成本','商品毛利','毛利率'],(db.analysis?.sales||productSales(xs)).map(x=>`<tr><td>${esc(x.name)}</td><td>${x.qty} ${esc(x.unit)}</td><td>${money(x.net,true)}</td><td>${money(x.cost,true)}</td><td>${money(x.packaging,true)}</td><td class="${x.net<x.cost?'neg':'greenText'}">${money(x.net-x.cost,true)}</td><td>${x.net?((x.net-x.cost)*100/x.net).toFixed(1)+'%':'—'}</td></tr>`))}</section>`
 }
 function split(xs){
-  const rows=productSales(xs).filter(r=>r.qty)
+  const rows=(selection?.sales||productSales(xs)).filter(r=>r.qty)
   const total=rows.reduce((n,r)=>n+r.net,0)
   const groups=rows.length<=3?rows:[...rows.slice(0,2),{name:'其他',net:rows.slice(2).reduce((n,r)=>n+r.net,0)}]
   let stops=[],base=0
@@ -1551,9 +1809,9 @@ function packPreview(lines,old,missing,amounts){
     info.innerHTML=`<b>${esc(note)}</b><span>${esc(message)}</span><small>${missing?'耗材待核对':`成本 ${money(cost,true)}${packaging?'（含包装 '+money(packaging,true)+'）':''} · 毛利 ${money(lineValue(line.price,saleQty(line))-cost,true)}`}</small>`
   })
 }
-const packReport=xs=>[['商品','销售规格','销售数量','基础数量','基础单位','净销售额','销货成本','其中包装成本','毛利'],...productSales(xs,true).map(x=>[x.name,x.packed?packLabel(x,x.unit)+(splitPack(x)?' 含拆包':''):x.unit,x.salesQty,x.qty,x.unit,x.net/100,x.cost/100,x.packaging/100,(x.net-x.cost)/100])]
+const packReport=xs=>[['商品','销售规格','销售数量','基础数量','基础单位','净销售额','销货成本','其中包装成本','毛利'],...(db.analysis?.packs||productSales(xs,true)).map(x=>[x.name,x.packed?packLabel(x,x.unit)+(splitPack(x)?' 含拆包':''):x.unit,x.salesQty,x.qty,x.unit,x.net/100,x.cost/100,x.packaging/100,(x.net-x.cost)/100])]
 function packBreakdown(xs){
-  const rows=productSales(xs,true)
+  const rows=(db.analysis?.packs||productSales(xs,true))
   if(!rows.some(x=>x.packed))return ''
   return `<section><div class="secHead"><h2>包装销售明细</h2><small>按成交时的包装规格拆分，已包含在商品毛利中</small></div>`+
     table(['商品','销售规格','销量','折合基础数量','净销售额','销货成本','其中包装成本','毛利'],rows.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.packed?packLabel(r,r.unit):'散卖')}</td><td>${r.salesQty} ${esc(r.label)}${splitPack(r)?'（含拆包）':''}</td><td>${r.qty} ${esc(r.unit)}</td><td>${money(r.net,true)}</td><td>${money(r.cost,true)}</td><td>${money(r.packaging,true)}</td><td class="${r.net>=r.cost?'greenText':'neg'}">${money(r.net-r.cost,true)}</td></tr>`))+'</section>'
@@ -1785,6 +2043,7 @@ const formatRequestDate=ts=>new Date(ts).toLocaleString('zh-CN',{timeZone:'Asia/
 const isOverdue=r=>r.active&&Date.now()-Date.parse(r.created)>=86400000
 const requestButton=(r,cls='link')=>cbutton('requestView',r.active?'去处理':'查看记录',r.id,cls)
 function requestSet(){
+  if(db.queue)return db.requests.map(r=>({r,o:lookup(db.orders,r.orderId)}))
   const orders=new Map(db.orders.map(o=>[o.id,o]))
   return (db.requests||[]).map(r=>({r,o:orders.get(r.orderId)})).filter(({r,o})=>o&&(!point||point==r.store)&&
     (!filter||filter===r.state||filter===r.source||filter==='aged'&&isOverdue(r)||filter==='active'&&r.active)&&
@@ -1794,10 +2053,10 @@ function requestSet(){
 function requestBoard(){
   const rows=db.requests||[],todo=rows.filter(r=>r.active)
   return kpis([
-    ['顾客待跟进',todo.filter(r=>r.source==='customer').length,'Users','mint','申请不直接计入退款'],
-    ['暂停交付',todo.filter(r=>r.source==='store').length,'Store','orange','解决门店异常后恢复'],
-    ['超过 24 小时',rows.filter(isOverdue).length,'Clock','violet','按首次提交时间计算'],
-    ['已办结',rows.filter(r=>r.state==='done').length,'CircleCheck','blue','不含撤回及未受理']
+    ['顾客待跟进',db.queue?.buyers??todo.filter(r=>r.source==='customer').length,'Users','mint','申请不直接计入退款'],
+    ['暂停交付',db.queue?.stores??todo.filter(r=>r.source==='store').length,'Store','orange','解决门店异常后恢复'],
+    ['超过 24 小时',db.queue?.aged??rows.filter(isOverdue).length,'Clock','violet','按首次提交时间计算'],
+    ['已办结',db.queue?.done??rows.filter(r=>r.state==='done').length,'CircleCheck','blue','不含撤回及未受理']
   ])+`<section><div class="bar stockBar">${search('姓名、手机、单号或问题')}${storeFilter()}
   ${filterChoices('filter','全部申请',[['active','待跟进'],['open','待受理'],['working','处理中'],['aged','超 24 小时'],['customer','顾客售后'],['store','门店异常'],['done','已办结'],['rejected','未受理'],['withdrawn','已撤回']],filter)}
   ${btn('resetFilter','重置','','link')}</div>
@@ -1810,8 +2069,10 @@ function requestBoard(){
     <td>${requestButton(r)}</td></tr>`),'stockTable'))}</section>
     <p class="footnote">待跟进的申请优先，按提交时间排序。答复会显示给提交人。退款、补发和换货请在原单办理，回复本身不会改变账款。</p>`
 }
+function requestRowsCSV(){return [['编号','来源','提交时间','原单','顾客','门店','类型','商品与数量','状态','已处理基本数量','待处理基本数量','进度记录'],...requestSet().map(({r,o})=>[r.id,requestOrigin(r),r.created,no(o),o.customer,lookup(db.stores,r.store).name,r.kind,r.product,r.label,r.source==='customer'&&r.reason!=='other'?r.handled:'',r.active&&r.remaining?r.remaining:'',r.events.map(e=>formatRequestDate(e.created)+' '+e.label+' '+e.note).join('\n')])]}
 function requestExport(){
-  csv([['编号','来源','提交时间','原单','顾客','门店','类型','商品与数量','状态','已处理基本数量','待处理基本数量','进度记录'],...requestSet().map(({r,o})=>[r.id,requestOrigin(r),r.created,no(o),o.customer,lookup(db.stores,r.store).name,r.kind,r.product,r.label,r.source==='customer'&&r.reason!=='other'?r.handled:'',r.active&&r.remaining?r.remaining:'',r.events.map(e=>formatRequestDate(e.created)+' '+e.label+' '+e.note).join('\n')])],'售后与到货异常')
+  if(db.queue)return exportCases()
+  csv(requestRowsCSV(),'售后与到货异常')
 }
 function requestPanel(id){
   const r=lookup(db.requests||[],id)
@@ -1837,6 +2098,7 @@ function orderService(o){
   return `<div class="subhead multiActions"><b>售后处理</b>${can?'<div>'+cbutton('newCase','破损退款 / 补发 / 换货',o.id,'link','Undo2')+cbutton('multiCase','多商品换货',o.id,'link')+cbutton('mixCase','混合售后',o.id,'multiStart','Boxes')+'</div>':''}</div>${caseList(rows)}`
 }
 function caseFilter(){
+  if(db.queue)return db.queue.cases.map(([oid,n])=>serviceRows([lookup(db.orders,oid)])[n])
   return serviceRows(db.orders).filter(({o,c})=>{
     const client=lookup(db.customers,o.customerId)
     return (!point||o.store==point)&&(!filter||filter===c.state||includesMethod(c,filter)||filter==='swap'&&isSwap(c)&&includesMethod(c,'exchange')||filter==='multi'&&c.targets&&c.kind!=='mixed'||filter==='due'&&c.state==='pending'&&c.due&&c.due<=dateStr())&&
@@ -1848,7 +2110,7 @@ function after(){
   const count=kind=>waiting.filter(({c})=>includesMethod(c,kind)).length
   const due=waiting.filter(({c})=>c.due&&c.due<=dateStr()).length
   const finished=rows.filter(({c})=>c.ship)
-  return kpis([['待补发',count('resend'),'Truck','mint','确认发出时扣库存'],['待换货',count('exchange'),'Boxes','blue','含跨商品与规格换货'],['到期待处理',due,'CircleAlert','orange','含今天及已逾期'],['已处理售后单',rows.filter(({c})=>c.state==='done').length,'Package','violet','发货售后净成本 '+money(finished.reduce((s,{o,c})=>s+caseCosts(o,c).net,0),true)]])+
+  return kpis([['待补发',db.queue?.resend??count('resend'),'Truck','mint','确认发出时扣库存'],['待换货',db.queue?.exchange??count('exchange'),'Boxes','blue','含跨商品与规格换货'],['到期待处理',db.queue?.due??due,'CircleAlert','orange','含今天及已逾期'],['已处理售后单',db.queue?.done??rows.filter(({c})=>c.state==='done').length,'Package','violet','发货售后净成本 '+money(db.queue?.cost??finished.reduce((s,{o,c})=>s+caseCosts(o,c).net,0),true)]])+
     `<section><div class="bar stockBar">${search('订单号、客户、小区、商品或原因')}${storeFilter()}
     ${filterChoices('filter','全部售后',[['pending','待处理'],['mixed','混合售后'],['due','到期待处理'],['resend','补发'],['exchange','全部换货'],['swap','换商品 / 规格'],['multi','多商品换货'],['damage','破损退款'],['return','退货退款'],['credit','退差价'],['full','整单退款'],['done','已完成'],['cancel','已取消']],filter)}
     ${btn('resetFilter','重置','','link')}</div>
@@ -2461,12 +2723,12 @@ const canRefresh=()=>db&&!busy&&!document.hidden&&!drawer.open&&!ask.open&&!docu
 async function checkUpdates(){
   if(!canRefresh())return
   if(renderedDay!==dateStr()||page==='groups'&&db.campaigns?.some(g=>!g.result&&g.start<=new Date(Date.now()+28800000).toISOString().slice(0,16)&&g.start>renderedMinute))render()
-  const seen=book
+  const seen=book,url=panelURL(book),token=version
   try{
     const meta=await (await fetch('/revision/'+seen)).json()
     if(seen!==book||!canRefresh()||meta.rev===rev)return
-    const current=await (await fetch('/api/'+seen)).json()
-    if(seen===book&&canRefresh()&&current.rev>rev){db=current.db;rev=current.rev;render()}
+    const current=await (await fetch(url)).json()
+    if(token===version&&url===panelURL(book)&&canRefresh()&&current.rev>rev){accept(current,seen);render()}
   }catch{}
 }
 window.addEventListener('focus',checkUpdates)

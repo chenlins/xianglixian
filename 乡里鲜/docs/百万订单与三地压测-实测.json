@@ -1,0 +1,1484 @@
+{
+  "info": "本地模拟数据。记录用时以毫秒计，接口金额以分计。各测试有独立的样本和线程配置。7.1 长测是阶段快照。",
+  "base": {
+    "size": 1000000,
+    "expected": {
+      "orders": 1000000,
+      "net": 18021156600,
+      "fee": 749140136,
+      "profit": 5060855564,
+      "purchase": 12211160900
+    },
+    "counts": {
+      "orders": 1000000,
+      "movements": 3,
+      "supplyMoves": 3,
+      "lots": 3,
+      "customers": 57,
+      "expenses": 32,
+      "trips": 0,
+      "campaigns": 0,
+      "funds.events": 0,
+      "funds.base": 1000032
+    },
+    "seconds": 66.77,
+    "maxRSS": 176172
+  },
+  "million": {
+    "initial": 1000000,
+    "jsOldSpaceMiB": 192,
+    "strictPaging": true,
+    "initialMs": {
+      "allOrders": 9035,
+      "page2": 8,
+      "page83000": 123,
+      "finance": 46397,
+      "profit": 41643,
+      "customers": 23719
+    },
+    "legacy": {
+      "bytes": 469030426,
+      "milliseconds": 16124,
+      "firstMs": 12
+    },
+    "csv": {
+      "rowsIncludingHead": 1000001,
+      "bytes": 555305625,
+      "milliseconds": 43942,
+      "firstMs": 22
+    },
+    "netProfitFen": 5060661164,
+    "concurrent": {
+      "reads": 640,
+      "readWidth": 8,
+      "readP95": 205.92,
+      "writeWidth": 16,
+      "submitted": 300,
+      "added": 240,
+      "repeated": 60,
+      "writeP95": 240.06,
+      "writeElapsed": 3535,
+      "confirmedByNonce": 240,
+      "exportDuringWrites": {
+        "rev": 1,
+        "rowsIncludingHead": 1000001,
+        "bytes": 555305625
+      }
+    },
+    "after": {
+      "orders": 1000240,
+      "periodDays": 7,
+      "profitWindowMs": 198,
+      "ordersWindowMs": 180,
+      "allOrdersMs": 8952,
+      "page2Ms": 11,
+      "page83000Ms": 115,
+      "customerSummaryMs": 10730,
+      "customerPageMs": 5,
+      "csvRowsIncludingHead": 1000241,
+      "csvBytes": 555502925,
+      "firstMs": 26,
+      "csvMs": 40122,
+      "maxRSSKiB": 236336,
+      "heapSampleBytes": 74753664,
+      "samples": [
+        {
+          "maxRSSKiB": 195540,
+          "rss": 200228864,
+          "peakHeapBytes": 26395304
+        },
+        {
+          "maxRSSKiB": 234328,
+          "rss": 239951872,
+          "peakHeapBytes": 26485800
+        },
+        {
+          "maxRSSKiB": 236336,
+          "rss": 198762496,
+          "peakHeapBytes": 26485800
+        },
+        {
+          "maxRSSKiB": 236336,
+          "rss": 199012352,
+          "peakHeapBytes": 26485800
+        },
+        {
+          "maxRSSKiB": 236336,
+          "rss": 137584640,
+          "peakHeapBytes": 40062200
+        },
+        {
+          "maxRSSKiB": 236336,
+          "rss": 160665600,
+          "peakHeapBytes": 59358928
+        },
+        {
+          "maxRSSKiB": 236336,
+          "rss": 172425216,
+          "peakHeapBytes": 59358928
+        },
+        {
+          "maxRSSKiB": 236336,
+          "rss": 224239616,
+          "peakHeapBytes": 59358928
+        },
+        {
+          "maxRSSKiB": 236336,
+          "rss": 234307584,
+          "peakHeapBytes": 74753664
+        },
+        {
+          "maxRSSKiB": 236336,
+          "rss": 233230336,
+          "peakHeapBytes": 74753664
+        },
+        {
+          "maxRSSKiB": 236336,
+          "rss": 236568576,
+          "peakHeapBytes": 74753664
+        },
+        {
+          "maxRSSKiB": 236336,
+          "rss": 236523520,
+          "peakHeapBytes": 74753664
+        },
+        {
+          "maxRSSKiB": 236336,
+          "rss": 232026112,
+          "peakHeapBytes": 74753664
+        }
+      ]
+    }
+  },
+  "regression": {
+    "unit": 471,
+    "flows": 24,
+    "backup": {
+      "size": 30000,
+      "bytes": 20049177,
+      "heapMB": 96,
+      "exportMs": 2522,
+      "restoreMs": 7518,
+      "source": 10,
+      "rows": 60130,
+      "orders": 30000,
+      "rev": 12
+    },
+    "browser": {
+      "initial": 30000,
+      "orders": {
+        "chunks": 468,
+        "bytes": 8505381,
+        "rows": 29881
+      },
+      "finance": {
+        "chunks": 469,
+        "bytes": 8506739,
+        "rows": 29905
+      },
+      "postRestartOrders": 30240,
+      "postings": 2
+    }
+  },
+  "upgrade": {
+    "schema": "补建 xl_recent_requests 后，7.1 业务库和确认库结构一致",
+    "sameEngines": 3,
+    "sameOrders": 180,
+    "sameSequence": 4,
+    "sameLocalTables": 38,
+    "quickCheck": "ok",
+    "healthPorts": 24,
+    "regionalReads": {
+      "a": 30,
+      "b": 30,
+      "c": 30,
+      "errors": 0,
+      "p95": 185
+    }
+  },
+  "baseline71": {
+    "reports": [
+      {
+        "name": "门店读取",
+        "width": 24,
+        "sent": 240,
+        "ok": 240,
+        "errors": 0,
+        "seconds": 1.89,
+        "successPerSecond": 126.98,
+        "p50": 167,
+        "p95": 304,
+        "p99": 374,
+        "retries": 0,
+        "maxBatch": 1,
+        "sites": [
+          80,
+          80,
+          80
+        ]
+      },
+      {
+        "name": "独立下单",
+        "width": 6,
+        "sent": 36,
+        "ok": 36,
+        "errors": 0,
+        "seconds": 6.76,
+        "successPerSecond": 5.33,
+        "p50": 973,
+        "p95": 1603,
+        "p99": 1610,
+        "retries": 0,
+        "maxBatch": 4,
+        "sites": [
+          12,
+          12,
+          12
+        ]
+      },
+      {
+        "name": "独立下单",
+        "width": 12,
+        "sent": 120,
+        "ok": 120,
+        "errors": 0,
+        "seconds": 12.14,
+        "successPerSecond": 9.88,
+        "p50": 1117,
+        "p95": 1796,
+        "p99": 1924,
+        "retries": 0,
+        "maxBatch": 7,
+        "sites": [
+          40,
+          40,
+          40
+        ]
+      },
+      {
+        "name": "独立下单",
+        "width": 24,
+        "sent": 240,
+        "ok": 240,
+        "errors": 0,
+        "seconds": 14.24,
+        "successPerSecond": 16.86,
+        "p50": 1277,
+        "p95": 2421,
+        "p99": 2546,
+        "retries": 0,
+        "maxBatch": 12,
+        "sites": [
+          80,
+          80,
+          80
+        ]
+      },
+      {
+        "name": "重提已确认订单",
+        "width": 12,
+        "sent": 60,
+        "ok": 60,
+        "errors": 0,
+        "seconds": 1.43,
+        "successPerSecond": 42.08,
+        "p50": 269,
+        "p95": 435,
+        "p99": 442,
+        "retries": 0,
+        "maxBatch": 7,
+        "sites": [
+          20,
+          20,
+          20
+        ]
+      }
+    ],
+    "firstConfirmed": 396,
+    "firstActual": 396,
+    "recoveredByQuery": 0,
+    "replayed": 0,
+    "confirmed": 396,
+    "actual": 396,
+    "duplicate": 0,
+    "lost": 0,
+    "ambiguous": 0,
+    "commits": 60,
+    "bytes": 413369,
+    "perOrder": 1044,
+    "seq": 62,
+    "hash": "2783e25c2bde",
+    "shards": 16,
+    "nodes": [
+      {
+        "site": "a",
+        "matched": true,
+        "performance": {
+          "read": {
+            "n": 99,
+            "rps": 2.06,
+            "p95": 360
+          },
+          "write": {
+            "n": 133,
+            "rps": 2.77,
+            "p95": 2368
+          },
+          "failures": 0,
+          "sent": 137285,
+          "received": 323218,
+          "delay": 540,
+          "applied": 43,
+          "pending": 2,
+          "peak": 12,
+          "batches": 21,
+          "joined": 149
+        }
+      },
+      {
+        "site": "b",
+        "matched": true,
+        "performance": {
+          "read": {
+            "n": 100,
+            "rps": 2.1,
+            "p95": 228
+          },
+          "write": {
+            "n": 132,
+            "rps": 2.77,
+            "p95": 2137
+          },
+          "failures": 0,
+          "sent": 184938,
+          "received": 275565,
+          "delay": 315,
+          "applied": 40,
+          "pending": 1,
+          "peak": 8,
+          "batches": 25,
+          "joined": 151
+        }
+      },
+      {
+        "site": "c",
+        "matched": true,
+        "performance": {
+          "read": {
+            "n": 95,
+            "rps": 1.96,
+            "p95": 360
+          },
+          "write": {
+            "n": 132,
+            "rps": 2.72,
+            "p95": 2202
+          },
+          "failures": 0,
+          "sent": 138280,
+          "received": 322223,
+          "delay": 976,
+          "applied": 41,
+          "pending": 2,
+          "peak": 13,
+          "batches": 22,
+          "joined": 145
+        }
+      }
+    ]
+  },
+  "comparison72BeforeIndex": {
+    "reports": [
+      {
+        "name": "门店读取",
+        "width": 24,
+        "sent": 240,
+        "ok": 240,
+        "errors": 0,
+        "seconds": 1.27,
+        "successPerSecond": 188.38,
+        "p50": 105,
+        "p95": 187,
+        "p99": 236,
+        "retries": 0,
+        "maxBatch": 1,
+        "sites": [
+          80,
+          80,
+          80
+        ]
+      },
+      {
+        "name": "独立下单",
+        "width": 6,
+        "sent": 36,
+        "ok": 36,
+        "errors": 0,
+        "seconds": 2.18,
+        "successPerSecond": 16.51,
+        "p50": 321,
+        "p95": 531,
+        "p99": 666,
+        "retries": 0,
+        "maxBatch": 4,
+        "sites": [
+          12,
+          12,
+          12
+        ]
+      },
+      {
+        "name": "独立下单",
+        "width": 12,
+        "sent": 120,
+        "ok": 120,
+        "errors": 0,
+        "seconds": 4.23,
+        "successPerSecond": 28.36,
+        "p50": 386,
+        "p95": 673,
+        "p99": 752,
+        "retries": 0,
+        "maxBatch": 7,
+        "sites": [
+          40,
+          40,
+          40
+        ]
+      },
+      {
+        "name": "独立下单",
+        "width": 24,
+        "sent": 240,
+        "ok": 240,
+        "errors": 0,
+        "seconds": 6.44,
+        "successPerSecond": 37.27,
+        "p50": 578,
+        "p95": 989,
+        "p99": 1269,
+        "retries": 0,
+        "maxBatch": 14,
+        "sites": [
+          80,
+          80,
+          80
+        ]
+      },
+      {
+        "name": "重提已确认订单",
+        "width": 12,
+        "sent": 60,
+        "ok": 60,
+        "errors": 0,
+        "seconds": 0.76,
+        "successPerSecond": 78.87,
+        "p50": 133,
+        "p95": 215,
+        "p99": 255,
+        "retries": 0,
+        "maxBatch": 7,
+        "sites": [
+          20,
+          20,
+          20
+        ]
+      }
+    ],
+    "firstConfirmed": 396,
+    "firstActual": 396,
+    "recoveredByQuery": 0,
+    "replayed": 0,
+    "confirmed": 396,
+    "actual": 396,
+    "duplicate": 0,
+    "lost": 0,
+    "ambiguous": 0,
+    "commits": 64,
+    "bytes": 416026,
+    "perOrder": 1051,
+    "seq": 66,
+    "hash": "3cc28b765a29",
+    "shards": 16,
+    "nodes": [
+      {
+        "site": "a",
+        "matched": true,
+        "performance": {
+          "read": {
+            "n": 90,
+            "rps": 3.35,
+            "p95": 116
+          },
+          "write": {
+            "n": 133,
+            "rps": 4.96,
+            "p95": 942
+          },
+          "failures": 0,
+          "sent": 185837,
+          "received": 277365,
+          "delay": 139,
+          "applied": 43,
+          "pending": 2,
+          "peak": 8,
+          "batches": 22,
+          "joined": 139
+        }
+      },
+      {
+        "site": "b",
+        "matched": true,
+        "performance": {
+          "read": {
+            "n": 100,
+            "rps": 3.72,
+            "p95": 210
+          },
+          "write": {
+            "n": 132,
+            "rps": 4.92,
+            "p95": 969
+          },
+          "failures": 0,
+          "sent": 137448,
+          "received": 325754,
+          "delay": 651,
+          "applied": 45,
+          "pending": 1,
+          "peak": 12,
+          "batches": 24,
+          "joined": 150
+        }
+      },
+      {
+        "site": "c",
+        "matched": true,
+        "performance": {
+          "read": {
+            "n": 87,
+            "rps": 3.37,
+            "p95": 176
+          },
+          "write": {
+            "n": 132,
+            "rps": 5.11,
+            "p95": 992
+          },
+          "failures": 0,
+          "sent": 139917,
+          "received": 323285,
+          "delay": 99,
+          "applied": 44,
+          "pending": 1,
+          "peak": 9,
+          "batches": 20,
+          "joined": 136
+        }
+      }
+    ]
+  },
+  "final72": {
+    "reports": [
+      {
+        "name": "门店读取",
+        "width": 24,
+        "sent": 240,
+        "ok": 240,
+        "errors": 0,
+        "seconds": 1.05,
+        "successPerSecond": 228.74,
+        "p50": 102,
+        "p95": 130,
+        "p99": 134,
+        "retries": 0,
+        "maxBatch": 1,
+        "sites": [
+          80,
+          80,
+          80
+        ]
+      },
+      {
+        "name": "独立下单",
+        "width": 6,
+        "sent": 36,
+        "ok": 36,
+        "errors": 0,
+        "seconds": 2.31,
+        "successPerSecond": 15.58,
+        "p50": 356,
+        "p95": 601,
+        "p99": 659,
+        "retries": 0,
+        "maxBatch": 4,
+        "sites": [
+          12,
+          12,
+          12
+        ]
+      },
+      {
+        "name": "独立下单",
+        "width": 12,
+        "sent": 120,
+        "ok": 120,
+        "errors": 0,
+        "seconds": 6.88,
+        "successPerSecond": 17.44,
+        "p50": 499,
+        "p95": 1415,
+        "p99": 1840,
+        "retries": 0,
+        "maxBatch": 7,
+        "sites": [
+          40,
+          40,
+          40
+        ]
+      },
+      {
+        "name": "独立下单",
+        "width": 24,
+        "sent": 240,
+        "ok": 240,
+        "errors": 0,
+        "seconds": 15.42,
+        "successPerSecond": 15.57,
+        "p50": 1327,
+        "p95": 2564,
+        "p99": 3144,
+        "retries": 0,
+        "maxBatch": 15,
+        "sites": [
+          80,
+          80,
+          80
+        ]
+      },
+      {
+        "name": "重提已确认订单",
+        "width": 12,
+        "sent": 60,
+        "ok": 60,
+        "errors": 0,
+        "seconds": 1.82,
+        "successPerSecond": 33.05,
+        "p50": 344,
+        "p95": 586,
+        "p99": 590,
+        "retries": 0,
+        "maxBatch": 6,
+        "sites": [
+          20,
+          20,
+          20
+        ]
+      }
+    ],
+    "firstConfirmed": 396,
+    "firstActual": 396,
+    "recoveredByQuery": 0,
+    "replayed": 0,
+    "confirmed": 396,
+    "actual": 396,
+    "duplicate": 0,
+    "lost": 0,
+    "ambiguous": 0,
+    "commits": 59,
+    "bytes": 411097,
+    "perOrder": 1038,
+    "seq": 61,
+    "hash": "002e166bad8f",
+    "shards": 16,
+    "nodes": [
+      {
+        "site": "a",
+        "matched": true,
+        "performance": {
+          "read": {
+            "n": 102,
+            "rps": 2.6,
+            "p95": 410
+          },
+          "write": {
+            "n": 133,
+            "rps": 3.39,
+            "p95": 2524
+          },
+          "failures": 0,
+          "sent": 136512,
+          "received": 321775,
+          "delay": 1122,
+          "applied": 42,
+          "pending": 1,
+          "peak": 10,
+          "batches": 22,
+          "joined": 152
+        }
+      },
+      {
+        "site": "b",
+        "matched": true,
+        "performance": {
+          "read": {
+            "n": 100,
+            "rps": 2.51,
+            "p95": 391
+          },
+          "write": {
+            "n": 132,
+            "rps": 3.31,
+            "p95": 2668
+          },
+          "failures": 0,
+          "sent": 182911,
+          "received": 275376,
+          "delay": 741,
+          "applied": 40,
+          "pending": 1,
+          "peak": 8,
+          "batches": 24,
+          "joined": 151
+        }
+      },
+      {
+        "site": "c",
+        "matched": true,
+        "performance": {
+          "read": {
+            "n": 93,
+            "rps": 2.44,
+            "p95": 420
+          },
+          "write": {
+            "n": 132,
+            "rps": 3.47,
+            "p95": 2518
+          },
+          "failures": 0,
+          "sent": 138864,
+          "received": 319423,
+          "delay": 263,
+          "applied": 40,
+          "pending": 1,
+          "peak": 10,
+          "batches": 24,
+          "joined": 145
+        }
+      }
+    ]
+  },
+  "batchTrial": {
+    "12A": {
+      "project": "xlx-compare72-a9a66d69fa",
+      "reports": [
+        {
+          "name": "门店读取",
+          "width": 24,
+          "sent": 240,
+          "ok": 240,
+          "errors": 0,
+          "seconds": 1.73,
+          "successPerSecond": 139.1,
+          "p50": 164,
+          "p95": 275,
+          "p99": 334,
+          "retries": 0,
+          "maxBatch": 1,
+          "sites": [
+            80,
+            80,
+            80
+          ]
+        },
+        {
+          "name": "独立下单",
+          "width": 6,
+          "sent": 36,
+          "ok": 36,
+          "errors": 0,
+          "seconds": 7.07,
+          "successPerSecond": 5.09,
+          "p50": 1063,
+          "p95": 1685,
+          "p99": 1748,
+          "retries": 0,
+          "maxBatch": 3,
+          "sites": [
+            12,
+            12,
+            12
+          ]
+        },
+        {
+          "name": "独立下单",
+          "width": 12,
+          "sent": 120,
+          "ok": 120,
+          "errors": 0,
+          "seconds": 11.42,
+          "successPerSecond": 10.5,
+          "p50": 1078,
+          "p95": 1837,
+          "p99": 2189,
+          "retries": 0,
+          "maxBatch": 7,
+          "sites": [
+            40,
+            40,
+            40
+          ]
+        },
+        {
+          "name": "独立下单",
+          "width": 24,
+          "sent": 240,
+          "ok": 217,
+          "errors": 23,
+          "seconds": 25.97,
+          "successPerSecond": 8.36,
+          "p50": 1483,
+          "p95": 7283,
+          "p99": 8619,
+          "retries": 0,
+          "maxBatch": 12,
+          "sites": [
+            80,
+            71,
+            66
+          ]
+        },
+        {
+          "name": "重提已确认订单",
+          "width": 12,
+          "sent": 60,
+          "ok": 60,
+          "errors": 0,
+          "seconds": 0.68,
+          "successPerSecond": 87.82,
+          "p50": 129,
+          "p95": 193,
+          "p99": 196,
+          "retries": 0,
+          "maxBatch": 7,
+          "sites": [
+            20,
+            20,
+            20
+          ]
+        },
+        {
+          "name": "核账后按原标识重提未入账订单",
+          "width": 4,
+          "sent": 23,
+          "ok": 23,
+          "errors": 0,
+          "seconds": 2.46,
+          "successPerSecond": 9.34,
+          "p50": 330,
+          "p95": 782,
+          "p99": 942,
+          "retries": 0,
+          "maxBatch": 3,
+          "sites": [
+            8,
+            8,
+            7
+          ]
+        }
+      ],
+      "firstConfirmed": 373,
+      "firstActual": 373,
+      "recoveredByQuery": 0,
+      "replayed": 23,
+      "confirmed": 396,
+      "actual": 396,
+      "duplicate": 0,
+      "lost": 0,
+      "ambiguous": 0,
+      "commits": 60,
+      "bytes": 397250,
+      "perOrder": 1065,
+      "seq": 76,
+      "hash": "25891758f0e5",
+      "shards": 16,
+      "nodes": [
+        {
+          "site": "a",
+          "matched": true,
+          "performance": {
+            "read": {
+              "n": 104,
+              "rps": 1.73,
+              "p95": 172
+            },
+            "write": {
+              "n": 141,
+              "rps": 2.35,
+              "p95": 6133
+            },
+            "failures": 0,
+            "sent": 200221,
+            "received": 280559,
+            "delay": 90,
+            "applied": 48,
+            "pending": 1,
+            "peak": 8,
+            "batches": 27,
+            "joined": 157
+          }
+        },
+        {
+          "site": "b",
+          "matched": true,
+          "performance": {
+            "read": {
+              "n": 100,
+              "rps": 1.67,
+              "p95": 268
+            },
+            "write": {
+              "n": 131,
+              "rps": 2.18,
+              "p95": 5911
+            },
+            "failures": 0,
+            "sent": 144211,
+            "received": 336569,
+            "delay": 61,
+            "applied": 52,
+            "pending": 1,
+            "peak": 13,
+            "batches": 25,
+            "joined": 148
+          }
+        },
+        {
+          "site": "c",
+          "matched": true,
+          "performance": {
+            "read": {
+              "n": 100,
+              "rps": 1.67,
+              "p95": 284
+            },
+            "write": {
+              "n": 125,
+              "rps": 2.08,
+              "p95": 7249
+            },
+            "failures": 0,
+            "sent": 136348,
+            "received": 344432,
+            "delay": 613,
+            "applied": 52,
+            "pending": 1,
+            "peak": 12,
+            "batches": 26,
+            "joined": 143
+          }
+        }
+      ]
+    },
+    "12C": {
+      "project": "xlx-compare72-385e416aae",
+      "reports": [
+        {
+          "name": "门店读取",
+          "width": 24,
+          "sent": 240,
+          "ok": 240,
+          "errors": 0,
+          "seconds": 1.47,
+          "successPerSecond": 163.6,
+          "p50": 130,
+          "p95": 210,
+          "p99": 238,
+          "retries": 0,
+          "maxBatch": 1,
+          "sites": [
+            80,
+            80,
+            80
+          ]
+        },
+        {
+          "name": "独立下单",
+          "width": 6,
+          "sent": 36,
+          "ok": 36,
+          "errors": 0,
+          "seconds": 4.07,
+          "successPerSecond": 8.85,
+          "p50": 547,
+          "p95": 1672,
+          "p99": 1676,
+          "retries": 0,
+          "maxBatch": 4,
+          "sites": [
+            12,
+            12,
+            12
+          ]
+        },
+        {
+          "name": "独立下单",
+          "width": 12,
+          "sent": 120,
+          "ok": 120,
+          "errors": 0,
+          "seconds": 5.33,
+          "successPerSecond": 22.53,
+          "p50": 472,
+          "p95": 905,
+          "p99": 954,
+          "retries": 0,
+          "maxBatch": 7,
+          "sites": [
+            40,
+            40,
+            40
+          ]
+        },
+        {
+          "name": "独立下单",
+          "width": 24,
+          "sent": 240,
+          "ok": 240,
+          "errors": 0,
+          "seconds": 6.79,
+          "successPerSecond": 35.33,
+          "p50": 652,
+          "p95": 1133,
+          "p99": 1176,
+          "retries": 0,
+          "maxBatch": 12,
+          "sites": [
+            80,
+            80,
+            80
+          ]
+        },
+        {
+          "name": "重提已确认订单",
+          "width": 12,
+          "sent": 60,
+          "ok": 60,
+          "errors": 0,
+          "seconds": 0.78,
+          "successPerSecond": 77.21,
+          "p50": 139,
+          "p95": 221,
+          "p99": 244,
+          "retries": 0,
+          "maxBatch": 7,
+          "sites": [
+            20,
+            20,
+            20
+          ]
+        }
+      ],
+      "firstConfirmed": 396,
+      "firstActual": 396,
+      "recoveredByQuery": 0,
+      "replayed": 0,
+      "confirmed": 396,
+      "actual": 396,
+      "duplicate": 0,
+      "lost": 0,
+      "ambiguous": 0,
+      "commits": 63,
+      "bytes": 416807,
+      "perOrder": 1053,
+      "seq": 65,
+      "hash": "21bc0619a55e",
+      "shards": 16,
+      "nodes": [
+        {
+          "site": "a",
+          "matched": true,
+          "performance": {
+            "read": {
+              "n": 98,
+              "rps": 3.37,
+              "p95": 196
+            },
+            "write": {
+              "n": 133,
+              "rps": 4.58,
+              "p95": 1116
+            },
+            "failures": 0,
+            "sent": 139494,
+            "received": 324502,
+            "delay": 129,
+            "applied": 44,
+            "pending": 2,
+            "peak": 9,
+            "batches": 23,
+            "joined": 148
+          }
+        },
+        {
+          "site": "b",
+          "matched": true,
+          "performance": {
+            "read": {
+              "n": 100,
+              "rps": 3.48,
+              "p95": 175
+            },
+            "write": {
+              "n": 132,
+              "rps": 4.6,
+              "p95": 981
+            },
+            "failures": 0,
+            "sent": 186350,
+            "received": 277646,
+            "delay": 823,
+            "applied": 42,
+            "pending": 1,
+            "peak": 8,
+            "batches": 25,
+            "joined": 150
+          }
+        },
+        {
+          "site": "c",
+          "matched": true,
+          "performance": {
+            "read": {
+              "n": 95,
+              "rps": 3.42,
+              "p95": 229
+            },
+            "write": {
+              "n": 132,
+              "rps": 4.75,
+              "p95": 1105
+            },
+            "failures": 0,
+            "sent": 138152,
+            "received": 325844,
+            "delay": 502,
+            "applied": 44,
+            "pending": 2,
+            "peak": 13,
+            "batches": 23,
+            "joined": 146
+          }
+        }
+      ]
+    },
+    "16B": {
+      "project": "xlx-compare72-446ce7262c",
+      "reports": [
+        {
+          "name": "门店读取",
+          "width": 24,
+          "sent": 240,
+          "ok": 240,
+          "errors": 0,
+          "seconds": 1.17,
+          "successPerSecond": 204.42,
+          "p50": 112,
+          "p95": 158,
+          "p99": 167,
+          "retries": 0,
+          "maxBatch": 1,
+          "sites": [
+            80,
+            80,
+            80
+          ]
+        },
+        {
+          "name": "独立下单",
+          "width": 6,
+          "sent": 36,
+          "ok": 36,
+          "errors": 0,
+          "seconds": 2.82,
+          "successPerSecond": 12.76,
+          "p50": 417,
+          "p95": 861,
+          "p99": 862,
+          "retries": 0,
+          "maxBatch": 4,
+          "sites": [
+            12,
+            12,
+            12
+          ]
+        },
+        {
+          "name": "独立下单",
+          "width": 12,
+          "sent": 120,
+          "ok": 120,
+          "errors": 0,
+          "seconds": 5.24,
+          "successPerSecond": 22.89,
+          "p50": 490,
+          "p95": 868,
+          "p99": 993,
+          "retries": 0,
+          "maxBatch": 7,
+          "sites": [
+            40,
+            40,
+            40
+          ]
+        },
+        {
+          "name": "独立下单",
+          "width": 24,
+          "sent": 240,
+          "ok": 240,
+          "errors": 0,
+          "seconds": 6.93,
+          "successPerSecond": 34.64,
+          "p50": 657,
+          "p95": 1125,
+          "p99": 1373,
+          "retries": 0,
+          "maxBatch": 14,
+          "sites": [
+            80,
+            80,
+            80
+          ]
+        },
+        {
+          "name": "重提已确认订单",
+          "width": 12,
+          "sent": 60,
+          "ok": 60,
+          "errors": 0,
+          "seconds": 0.82,
+          "successPerSecond": 72.75,
+          "p50": 159,
+          "p95": 255,
+          "p99": 295,
+          "retries": 0,
+          "maxBatch": 7,
+          "sites": [
+            20,
+            20,
+            20
+          ]
+        }
+      ],
+      "firstConfirmed": 396,
+      "firstActual": 396,
+      "recoveredByQuery": 0,
+      "replayed": 0,
+      "confirmed": 396,
+      "actual": 396,
+      "duplicate": 0,
+      "lost": 0,
+      "ambiguous": 0,
+      "commits": 62,
+      "bytes": 413214,
+      "perOrder": 1043,
+      "seq": 64,
+      "hash": "fd4114d4800b",
+      "shards": 16,
+      "nodes": [
+        {
+          "site": "a",
+          "matched": true,
+          "performance": {
+            "read": {
+              "n": 98,
+              "rps": 3.51,
+              "p95": 151
+            },
+            "write": {
+              "n": 133,
+              "rps": 4.76,
+              "p95": 1107
+            },
+            "failures": 0,
+            "sent": 136567,
+            "received": 323838,
+            "delay": 387,
+            "applied": 44,
+            "pending": 2,
+            "peak": 10,
+            "batches": 22,
+            "joined": 148
+          }
+        },
+        {
+          "site": "b",
+          "matched": true,
+          "performance": {
+            "read": {
+              "n": 100,
+              "rps": 3.48,
+              "p95": 163
+            },
+            "write": {
+              "n": 132,
+              "rps": 4.6,
+              "p95": 1019
+            },
+            "failures": 0,
+            "sent": 186980,
+            "received": 273425,
+            "delay": 155,
+            "applied": 41,
+            "pending": 1,
+            "peak": 8,
+            "batches": 24,
+            "joined": 150
+          }
+        },
+        {
+          "site": "c",
+          "matched": true,
+          "performance": {
+            "read": {
+              "n": 100,
+              "rps": 3.6,
+              "p95": 200
+            },
+            "write": {
+              "n": 132,
+              "rps": 4.75,
+              "p95": 1050
+            },
+            "failures": 0,
+            "sent": 136858,
+            "received": 323547,
+            "delay": 879,
+            "applied": 43,
+            "pending": 1,
+            "peak": 11,
+            "batches": 25,
+            "joined": 152
+          }
+        }
+      ]
+    }
+  },
+  "soak71AtPublication": {
+    "since": "2026-12-30T05:44:09.861Z",
+    "minutes": 1440,
+    "phase": "持续读写中",
+    "reads": 2610,
+    "orders": 76,
+    "duplicates": 19,
+    "requests": 2752,
+    "failures": 9,
+    "unknown": 0,
+    "checked": 76,
+    "p95Read": 157,
+    "p95Write": 3545,
+    "seq": 142,
+    "hash": "1b23fb21fd4d",
+    "cleaned": 120,
+    "archives": 5,
+    "hot": 78489,
+    "sites": [
+      {
+        "site": "a",
+        "used": 2220032,
+        "rows": 1222,
+        "etcd": 2658304,
+        "inUse": 983040,
+        "cold": 733184,
+        "snapshots": 4239360,
+        "restored": 0,
+        "lag": 0,
+        "error": ""
+      },
+      {
+        "site": "b",
+        "used": 2220032,
+        "rows": 1222,
+        "etcd": 2670592,
+        "inUse": 974848,
+        "cold": 733184,
+        "snapshots": 4239360,
+        "restored": 0,
+        "lag": 0,
+        "error": ""
+      },
+      {
+        "site": "c",
+        "used": 2220032,
+        "rows": 1222,
+        "etcd": 2654208,
+        "inUse": 995328,
+        "cold": 733184,
+        "snapshots": 4239360,
+        "restored": 0,
+        "lag": 0,
+        "error": ""
+      }
+    ],
+    "at": "2026-12-30T06:20:52.221Z",
+    "elapsed": 2202
+  },
+  "soak71Transient": [
+    {
+      "at": "2026-12-30T05:49:23.606Z",
+      "failures": 1,
+      "retry": 1,
+      "reason": "HTTP 503 集群切换或未确认，请稍后核实原订单，勿重复支付"
+    },
+    {
+      "at": "2026-12-30T05:49:23.609Z",
+      "failures": 2,
+      "retry": 1,
+      "reason": "HTTP 503 集群切换或未确认，请稍后核实原订单，勿重复支付"
+    },
+    {
+      "at": "2026-12-30T05:49:25.154Z",
+      "failures": 3,
+      "retry": 2,
+      "reason": "Unexpected end of JSON input"
+    },
+    {
+      "at": "2026-12-30T05:49:25.156Z",
+      "failures": 4,
+      "retry": 2,
+      "reason": "Unexpected end of JSON input"
+    },
+    {
+      "at": "2026-12-30T05:49:28.196Z",
+      "failures": 5,
+      "retry": 3,
+      "reason": "Unexpected end of JSON input"
+    },
+    {
+      "at": "2026-12-30T05:49:28.198Z",
+      "failures": 6,
+      "retry": 3,
+      "reason": "Unexpected end of JSON input"
+    },
+    {
+      "at": "2026-12-30T06:04:01.612Z",
+      "failures": 7,
+      "retry": 1,
+      "reason": "HTTP 503 集群切换或未确认，请稍后核实原订单，勿重复支付"
+    },
+    {
+      "at": "2026-12-30T06:04:03.181Z",
+      "failures": 8,
+      "retry": 2,
+      "reason": "Unexpected end of JSON input"
+    },
+    {
+      "at": "2026-12-30T06:04:06.214Z",
+      "failures": 9,
+      "retry": 3,
+      "reason": "Unexpected end of JSON input"
+    }
+  ]
+}

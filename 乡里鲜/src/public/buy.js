@@ -6,16 +6,17 @@ import {dateStr} from './domain.js'
 import {countable} from './packs.js'
 import {lineValue,quote,plus} from './stock.js'
 let stop,state
+export const buyQuery=book=>state?.book===book?{poQ:state.q,vendor:state.supplier,poStatus:state.status,poPage:state.pn||1,poBills:state.bn||1,poDetail:state.detail||0,poSales:state.sales||0}:{}
 const find=(xs,id)=>xs.find(x=>x.id===id)
 const sum=(rows,get)=>rows.reduce((n,x)=>n+get(x),0)
 const units=(rows,key)=>rows.reduce((n,x)=>plus(n,x[key]||0),0)
 function financePurchases(db,from,to,money){
   const pos=purchaseStats(db)
-  if(!pos.length)return ''
+  if(!pos.length&&!db.procurement?.n)return ''
   const alerts=reminders(pos)
   const within=r=>r.date>=from&&r.date<=to
-  const cost=sum(pos,o=>sum(o.ledger.filter(within),x=>x.amount))
-  const paid=sum(pos,o=>sum(o.payments.filter(within),cashOf))
+  const cost=db.procurement?.cost??sum(pos,o=>sum(o.ledger.filter(within),x=>x.amount))
+  const paid=db.procurement?.cash??sum(pos,o=>sum(o.payments.filter(within),cashOf))
   return `<section class="buyFinance"><div class="secHead"><h2>采购与结算</h2><button class="link" data-act="go" data-page="purchase">查看采购单</button></div>
     <p>期间净入库 <b>${money(cost,true)}</b>　期间净付款 <b>${money(paid,true)}</b>　当前待付 <b>${money(sum(pos,o=>Math.max(0,o.due)),true)}</b>　当前应退 <b>${money(sum(pos,o=>Math.max(0,-o.due)),true)}</b></p>
     <p>当前待抵预付 <b>${money(sum(pos,o=>o.reserved),true)}</b>　可用留款 <b>${money(sum(pos,o=>o.balance),true)}</b></p>
@@ -29,7 +30,7 @@ export function openAccounts(book){
   state={book,mode:'accounts',range:7,status:'',supplier:0,q:''}
 }
 function closeBuy(){stop?.();stop=null}
-function mountBuy({db,rev,book,esc,money,fen,no,table,kpis,commit,panel,msg,warn,csv,icon,go,printList}){
+function mountBuy({refreshWindow,saveStream,db,rev,book,esc,money,fen,no,table,kpis,commit,panel,msg,warn,csv,icon,go,printList}){
 
   if(state?.book!==book)state={book,mode:'plan',range:7,status:'',supplier:0,q:''}
   const s=state,pos=purchaseStats(db),day=dateStr(),vendors=db.suppliers.filter(x=>x.enabled),products=db.products.filter(x=>x.enabled)
@@ -60,7 +61,7 @@ function mountBuy({db,rev,book,esc,money,fen,no,table,kpis,commit,panel,msg,warn
   ].filter(Boolean).join('')
   const value=(n,style='')=>`<span class="${style}">${money2(n)}</span>`
   const creditActions=o=>btnPay(o)+(o.balance?link('withdraw:'+o.id,'退回余额'):'')
-  const receiptLinks=x=>x.links?.map(l=>poNo(find(pos,l.order))+' '+money2(l.amount)).join('、')||''
+  const receiptLinks=x=>x.links?.map(l=>poLabel(l.order)+' '+money2(l.amount)).join('、')||''
   const paymentType=x=>`<b>${payName(x)}</b>${x.kind==='claim'?'<small class="block">'+money2(x.amount)+' · 非现金</small>':''}${x.kind==='use'||x.kind==='hold'?'<small class="block">无资金变动</small>':''}`
   const dueTotal=()=>sum(pos,o=>Math.max(o.due,0))
   const creditTotal=()=>sum(pos,o=>o.balance)
@@ -69,9 +70,12 @@ function mountBuy({db,rev,book,esc,money,fen,no,table,kpis,commit,panel,msg,warn
   const status=o=>`<span class="badge ${o.active?'paid':o.status==='已取消'?'cancel':'done'}">${o.status}</span>${o.active&&o.eta<day?'<small class="block neg">已逾期</small>':''}`
   let plan,error='',closed=false,waiting=false
   const active=pos.filter(o=>o.active),late=active.filter(o=>o.eta<day)
+  const view=db.purchasePage
+  const pageBar=(x,k)=>x?`<div class="buyTitle"><span>共 ${x.count} 笔 · 第 ${x.page} / ${x.pages} 页</span><div>${x.page>1?b(k+':'+(x.page-1),'上一页'):''} ${x.page<x.pages?b(k+':'+(x.page+1),'下一页'):''}</div></div>`:''
+  const poLabel=id=>view?.refs[id]||poNo(find(pos,id))
   const metrics=()=>kpis([['待到货采购单',active.length+' 单','Truck','blue',late.length?'逾期 '+late.length+' 单':'待到金额 '+money(sum(pos,o=>o.transit))],
-    ['实际采购成本',money2(sum(pos,o=>o.actual)),'PackageCheck','mint','累计验收入库减退供'],
-    ['已付供应商',money2(sum(pos,o=>o.cash)),'Wallet','violet','待抵预付 '+money2(preTotal())],
+    ['实际采购成本',money2(view?sum(view.totals,o=>o.actual):sum(pos,o=>o.actual)),'PackageCheck','mint','累计验收入库减退供'],
+    ['已付供应商',money2(view?sum(view.totals,o=>o.cash):sum(pos,o=>o.cash)),'Wallet','violet','待抵预付 '+money2(preTotal())],
     ['待付供应商',money2(dueTotal()),'HandCoins','orange','应退 '+money2(refundTotal())+' · 余额 '+money2(creditTotal())]])
 
   const notAssigned=db.orders.filter(o=>o.status==='paid'&&o.date>=day&&(!o.campaign||db.campaigns?.some(g=>g.id===o.campaign&&g.result==='won'))&&o.lines.some(l=>!l.lot&&!l.batch&&(o.campaign||!find(db.products,l.kind)?.tracked)))
@@ -102,6 +106,7 @@ function mountBuy({db,rev,book,esc,money,fen,no,table,kpis,commit,panel,msg,warn
        ${b('suggest','按建议生成采购单','primary','PackageCheck')}</div>`
   }
   function filtered(){
+    if(view)return view.list.ids.map(id=>find(pos,id))
     return pos.filter(o=>(!s.supplier||s.supplier===o.supplier)&&(!s.status||(s.status==='open'?o.active:s.status==='due'?o.due!==0:s.status==='late'?o.active&&o.eta<day:o.status===s.status))&&
       [poNo(o),vendor(o.supplier),o.note,...o.lines.map(lineLabel),...o.receipts.flatMap(r=>r.items.map(l=>find(db.lots,l.lot)?.batch||''))].join(' ').toLowerCase().includes(s.q.trim().toLowerCase()))
   }
@@ -117,10 +122,10 @@ function mountBuy({db,rev,book,esc,money,fen,no,table,kpis,commit,panel,msg,warn
     return `<div class="buyTitle"><div class="actions"><input type="search" id="buyQuery" placeholder="单号、商品、批次或供应商" aria-label="搜索采购单" value="${esc(s.q)}">
       <select aria-label="供应商筛选" id="buySupplier">${option(0,'全部供应商',s.supplier)+db.suppliers.map(x=>option(x.id,x.name,s.supplier)).join('')}</select>
       <select aria-label="采购单状态" id="buyStatus">${[['','全部状态'],['open','未到齐'],['due','待结算'],['late','已逾期'],...['待到货','部分到货','已到齐','已取消','已结单'].map(x=>[x,x])].map(([k,v])=>option(k,v,s.status)).join('')}</select>${link('reset','重置')}</div>
-      ${b('allocate','匹配待分货订单','','Boxes')}</div><div id="buyList">${orderTable()}</div>`
+      ${b('allocate','匹配待分货订单','','Boxes')}</div><div id="buyList">${orderTable()}${pageBar(view?.list,'pn')}</div>`
   }
   function suppliers(){
-    return supplierTotals(pos).map(x=>({...x,name:vendor(x.id)}))
+    return (view?.totals||supplierTotals(pos)).map(x=>({...x,name:vendor(x.id)}))
   }
   const maturity=o=>o.schedule.map(x=>`<small class="block ${x.date<day?'neg':x.date===day?'amber':''}">${x.date} · ${money2(x.amount)}</small>`).join('')
   function deadline(o){
@@ -139,9 +144,9 @@ function mountBuy({db,rev,book,esc,money,fen,no,table,kpis,commit,panel,msg,warn
     return `<div class="maturityBar">${[['已逾期',alerts.late,'neg'],['今日到期',alerts.now,'amber'],['未来 3 天',alerts.soon,''],['更晚到期',alerts.later,'']].map(([label,x,cls])=>`<div><small>${label}</small><b class="${x?cls:''}">${money2(x)}</b></div>`).join('')}</div>`
   }
   function history(){
-    const list=db.settlements||[]
+    const list=view?db.settlements.filter(t=>view.bills.ids.includes(t.id)):db.settlements||[]
     if(!list.length)return ''
-    return heading('批量结算记录',`<small>共 ${list.length} 笔 · 点击结算单号查看分摊</small>`)+
+    return pageBar(view?.bills,'bn')+heading('批量结算记录',`<small>共 ${list.length} 笔 · 点击结算单号查看分摊</small>`)+
       table(['结算单号 / 日期','供应商','采购单','结算总额','余额抵扣','实际付款','支付方式','凭证号','操作'],
         list.map(r=>`<tr><td>${settlementLink(r.id)}<small class="block">${r.date}</small></td><td>${esc(vendor(r.supplier))}</td><td>${r.lines.length}</td><td>${money2(r.credit+r.cash)}</td><td>${money2(r.credit)}</td><td>${value(r.cash,'greenText')}</td><td>${esc(r.method)}</td><td>${esc(r.ref)||'—'}</td><td>${link('recordCSV:'+r.id,'导出')}</td></tr>`))
   }
@@ -149,12 +154,12 @@ function mountBuy({db,rev,book,esc,money,fen,no,table,kpis,commit,panel,msg,warn
     const t=find(db.settlements,id)
     const rows=t.lines.map(l=>({...l,po:find(pos,l.id)}))
     if(download)return csv([['结算单号','日期','供应商','方式','凭证号','采购单号','结算金额','余额抵扣','实付分摊','备注'],
-      ...rows.map(l=>[settlementNo(t),t.date,vendor(t.supplier),t.method,t.ref,poNo(l.po),(l.cash+l.credit)/100,l.credit/100,l.cash/100,t.note]),
+      ...rows.map(l=>[settlementNo(t),t.date,vendor(t.supplier),t.method,t.ref,poLabel(l.id),(l.cash+l.credit)/100,l.credit/100,l.cash/100,t.note]),
       ['合计','','','','','',(t.cash+t.credit)/100,t.credit/100,t.cash/100]],'批量结算-'+settlementNo(t))
     panel('批量结算详情',`<div class="buyForm"><div class="buyCallout"><b>${esc(vendor(t.supplier))}</b>　${settlementNo(t)} · ${t.date}</div>
       <div class="fundSummary"><span>结算总额<b>${money2(t.cash+t.credit)}</b></span><span>余额抵扣<b>${money2(t.credit)}</b></span><span>实际付款<b>${money2(t.cash)}</b></span></div>
       <p>${esc(t.method)}　${esc(t.ref)}　${esc(t.note)}</p>
-      ${table(['采购单','本次结算','余额抵扣','实付分摊','当前待付 / 应退'],rows.map(r=>`<tr><td>${link('detail:'+r.id,poNo(r.po))}</td><td>${money2(r.cash+r.credit)}</td><td>${money2(r.credit)}</td><td>${money2(r.cash)}</td><td>${due(r.po)}</td></tr>`))}
+      ${table(['采购单','本次结算','余额抵扣','实付分摊','当前待付 / 应退'],rows.map(r=>`<tr><td>${link('detail:'+r.id,poLabel(r.id))}</td><td>${money2(r.cash+r.credit)}</td><td>${money2(r.credit)}</td><td>${money2(r.cash)}</td><td>${r.po?due(r.po):'查看原单'}</td></tr>`))}
       <div class="actions">${b('recordCSV:'+id,'导出结算单','','Download')}</div></div>`,null,'','',true)
   }
   function batch(supplier){
@@ -259,7 +264,7 @@ function mountBuy({db,rev,book,esc,money,fen,no,table,kpis,commit,panel,msg,warn
         <td>${link('detail:'+o.id,poNo(o))}<small class="block">${termLabel(o.term)}</small></td><td>${esc(vendor(o.supplier))}</td>
         <td>${money2(o.actual)}</td><td>${money2(o.paid)}</td><td>${due(o)}</td><td>${maturity(o)||'—'}</td><td>${btnPay(o)}</td></tr>`)):empty('当前无待结算款项'))+
       history()+
-      heading('结算流水',`<small>共 ${records.length} 笔</small>`)+(records.length?table(['日期','采购单 / 供应商','类型','资金变动','余额变动','方式','凭证号 / 来源单','备注'],records.map(r=>`<tr><td>${r.date}</td><td>${link('detail:'+r.po.id,poNo(r.po))}<small class="block">${esc(vendor(r.po.supplier))}</small></td><td>${paymentType(r)}${r.batch?`<small class="block">${settlementLink(r.batch)}</small>`:''}</td><td>${money2(cashOf(r))}</td><td>${money2(creditOf(r))}</td><td>${esc(r.method)}</td><td>${esc(r.ref||receiptLinks(r))||'—'}</td><td>${esc(r.note)||'—'}</td></tr>`)):empty('暂无付款记录'))
+      heading(view?'本页及待办单据的结算流水':'结算流水',`<small>共 ${records.length} 笔</small>`)+(records.length?table(['日期','采购单 / 供应商','类型','资金变动','余额变动','方式','凭证号 / 来源单','备注'],records.map(r=>`<tr><td>${r.date}</td><td>${link('detail:'+r.po.id,poNo(r.po))}<small class="block">${esc(vendor(r.po.supplier))}</small></td><td>${paymentType(r)}${r.batch?`<small class="block">${settlementLink(r.batch)}</small>`:''}</td><td>${money2(cashOf(r))}</td><td>${money2(creditOf(r))}</td><td>${esc(r.method)}</td><td>${esc(r.ref||receiptLinks(r))||'—'}</td><td>${esc(r.note)||'—'}</td></tr>`)):empty('暂无付款记录'))
   }
   function advances(){
     const rows=pos.filter(o=>o.balance||o.reserved||o.due<0||o.prepayLimit||o.availableCredit&&o.capacity)
@@ -274,7 +279,7 @@ function mountBuy({db,rev,book,esc,money,fen,no,table,kpis,commit,panel,msg,warn
   }
   const get=(x,key)=>x.querySelector(`[name="${key}"]`)
   const nodes=()=>[...drawer.querySelectorAll('.buyRow')]
-  const reset=()=>Object.assign(s,{supplier:0,status:'',q:''})
+  const reset=()=>Object.assign(s,{pn:1,bn:1,detail:0,sales:0,supplier:0,status:'',q:''})
   async function save(a,message){
     if(waiting||closed)return
     const old={...s}
@@ -465,7 +470,7 @@ function mountBuy({db,rev,book,esc,money,fen,no,table,kpis,commit,panel,msg,warn
   }
   function detail(o){
     const lots=new Set(o.ledger.map(e=>e.lot))
-    const sales=[...new Set(db.movements.filter(m=>m.order&&lots.has(m.lot)).map(m=>m.order))]
+    const sales=view?view.sales?.ids||[]:[...new Set(db.movements.filter(m=>m.order&&lots.has(m.lot)).map(m=>m.order))]
     panel('采购单详情',`<div class="buyForm">${summary(o)}
       <p>${o.created} 下单 · ${o.range?'参考 '+o.range+' 天预测':'手动采购'}　${esc(o.note)}</p>
       ${table(['商品','订货量','进价','已验收','累计拒收','待到'],o.lines.map(l=>`<tr><td>${esc(l.name)} · ${esc(l.unit)}</td><td>${l.qty}</td><td>${money2(l.cost)}</td><td>${l.accepted}</td><td>${l.rejected}</td><td>${l.open}</td></tr>`))}
@@ -481,10 +486,12 @@ function mountBuy({db,rev,book,esc,money,fen,no,table,kpis,commit,panel,msg,warn
         }).join('')}<p>${esc(r.note)}</p></div>`).join('')||'<small>尚未验收</small>'}
       ${o.ledger.filter(e=>e.type==='退供').map(e=>`<p>${e.date} · ${esc(find(db.lots,e.lot).batch)} 退供 ${money2(-e.amount)}</p>`).join('')}
       <h2>结算记录</h2>${o.payments.map(r=>`<p>${r.date} · ${esc(r.method)} · ${payName(r)} ${money2(Math.abs(r.amount))}　${esc(r.ref||receiptLinks(r))} ${esc(r.note)} ${settlementLink(r.batch)}</p>`).join('')||'<small>还没有结算记录</small>'}
-      ${o.outgoing.length?`<h2>留款去向</h2>${o.outgoing.map(r=>`<p>${r.date} · ${link('detail:'+r.order,poNo(find(pos,r.order)))} 抵扣 ${money2(r.amount)}</p>`).join('')}`:''}
-      ${sales.length?`<h2>关联销售订单</h2><div class="actions">${sales.map(id=>`<button type="button" class="link" data-act="detail" data-id="${id}">${no(find(db.orders,id))}</button>`).join('')}</div>`:''}</div>`,null,'','',true)
+      ${o.outgoing.length?`<h2>留款去向</h2>${o.outgoing.map(r=>`<p>${r.date} · ${link('detail:'+r.order,poLabel(r.order))} 抵扣 ${money2(r.amount)}</p>`).join('')}`:''}
+      ${sales.length?`<h2>关联销售订单</h2>${view?.sales?.start?link('sales:'+Math.max(0,view.sales.start-50),'上一页'):''} ${view?.sales?.next?link('sales:'+(view.sales.start+50),'下一页'):''}<div class="actions">${sales.map(id=>`<button type="button" class="link" data-act="detail" data-id="${id}">${no(find(db.orders,id))}</button>`).join('')}</div>`:''}</div>`,null,'','',true)
   }
+  const downloadPO=(kind,name,extra={})=>saveStream('/export/'+book+'?'+new URLSearchParams({...buyQuery(book),kind,rev,...extra}),name+'.csv').catch(e=>warn(e.message))
   function statement(id){
+    if(view)return downloadPO('supplierStatement','供应商对账-'+id,{vendor:id,poQ:'',poStatus:''})
     const r=suppliers().find(x=>x.id===id)
     const rows=[['供应商','采购单','日期','类型','批次或凭证','采购成本变动（元）','实际净付变动（元）','余额变动（元）','余额结余（元）','验收抵扣（元）','货损抵扣（元）','方式','留款来源及金额','备注','批量结算单号','采购账期']]
     for(const e of supplierStatement(pos,id)){
@@ -506,6 +513,7 @@ function mountBuy({db,rev,book,esc,money,fen,no,table,kpis,commit,panel,msg,warn
       const alert=reminders(pos.filter(o=>o.supplier===x.id),day)
       return [x.name,x.count,x.open,x.actual/100,x.cash/100,x.prepaid/100,x.reserved/100,x.balance/100,x.used/100,x.claims/100,x.due/100,x.refund/100,termLabel(find(db.suppliers,x.id).term),alert.next,alert.late/100,alert.now/100,alert.soon/100]
     })],'供应商结算')
+    if(view)return downloadPO('purchaseList','采购单汇总')
     csv([['采购单','供应商','下单日','预计到货','状态','订货金额','实际成本','实际净付','累计预付','待抵预付','已用余额','本单留款余额','本单已结算','其中货损抵扣','待付','应退','备注','结算账期','最早到期日'],...filtered().map(o=>[poNo(o),vendor(o.supplier),o.created,o.eta,o.status,o.ordered/100,o.actual/100,o.cash/100,o.prepaid/100,o.reserved/100,o.used/100,o.balance/100,o.paid/100,o.claims/100,Math.max(o.due,0)/100,Math.max(-o.due,0)/100,o.note,termLabel(o.term),o.schedule[0]?.date||''])],'采购单汇总')
   }
 
@@ -531,6 +539,12 @@ function mountBuy({db,rev,book,esc,money,fen,no,table,kpis,commit,panel,msg,warn
     const el=e.target.closest('[data-buy]')
     if(!el||waiting)return
     const [key,v]=el.dataset.buy.split(':'),o=find(pos,+v)
+    if(key==='pn'||key==='bn'){s[key]=+v;return refreshWindow()}
+    if(view&&(key==='sales'||key==='detail'&&view.sales?.id!==+v)){
+      if(key==='detail'){s.detail=+v;s.sales=0}else s.sales=+v
+      s.open=true
+      return refreshWindow()
+    }
     if(key==='mode'||key==='range'){s[key]=key==='mode'?v:+v;render();if(s.mode==='plan')refresh();return}
     if(key==='retry')return location.reload()
     if(key==='forecast')return go('forecast')
@@ -540,6 +554,7 @@ function mountBuy({db,rev,book,esc,money,fen,no,table,kpis,commit,panel,msg,warn
       reset();s.mode='orders'
       if(key==='vendor')s.supplier=+v
       if(key==='late')s.status='late'
+      if(view){s.pn=1;return refreshWindow()}
       return render()
     }
     if(key==='terms')return go('suppliers')
@@ -556,7 +571,21 @@ function mountBuy({db,rev,book,esc,money,fen,no,table,kpis,commit,panel,msg,warn
     if(key==='close')return closeOrder(o)
     if(['advance','hold','use','withdraw'].includes(key))return transfer(o,key)
   }
+  let delayed
   function input(e){
+    if(view&&['buyQuery','buySupplier','buyStatus'].includes(e.target.id)){
+      const query=e.target.id==='buyQuery'
+      if(query)s.q=e.target.value
+      else if(e.target.id==='buySupplier')s.supplier=+e.target.value
+      else s.status=e.target.value
+      s.pn=1
+      clearTimeout(delayed)
+      delayed=setTimeout(async()=>{
+        if(closed)return
+        if(await refreshWindow()&&query)document.getElementById('buyQuery')?.focus()
+      },query?350:0)
+      return
+    }
     if(e.target.id==='buyQuery'){s.q=e.target.value;host.querySelector('#buyList').innerHTML=orderTable()}
     if(e.target.id==='buySupplier'){s.supplier=+e.target.value;render()}
     if(e.target.id==='buyStatus'){s.status=e.target.value;render()}
@@ -565,12 +594,14 @@ function mountBuy({db,rev,book,esc,money,fen,no,table,kpis,commit,panel,msg,warn
   host.addEventListener('input',input)
   const timer=setInterval(refresh,60000)
   stop=()=>{
+    clearTimeout(delayed)
     closed=true
     clearInterval(timer)
     for(const node of [host,top,drawer])node.removeEventListener('click',click)
     host.removeEventListener('input',input)
   }
   render()
+  if(view&&s.open){s.open=false;const item=find(pos,s.detail);if(item)detail(item)}
   refresh()
 }
 export {mountBuy,closeBuy,financePurchases}

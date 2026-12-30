@@ -37,6 +37,10 @@ import {companies as registry,scope} from './companies.mjs'
 import {miniAPI,readSettings} from './wechat.mjs'
 import {portal,ownerFor,previous,reconcile,accessKeys} from './portal.mjs'
 import http from 'node:http'
+import {historyView,largeBook,planCare} from './history.mjs'
+import {sendStream,legacy} from './stream.mjs'
+import {analytics} from './analytics.mjs'
+import {sendBook,receiveBook} from './book-stream.mjs'
 import {captureChanges} from './mesh-delta.mjs'
 import {seedStock} from './public/stock.js'
 import {randomUUID} from 'node:crypto'
@@ -64,14 +68,22 @@ db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000; CREATE TABLE IF NOT 
 const init=db.prepare('INSERT OR IGNORE INTO books VALUES (?,0,?)')
 init.run('demo',JSON.stringify(demo()))
 init.run('live',JSON.stringify(fresh()))
+import {quickQueries} from './quick-query.mjs'
+import {dispatchRows,values,counterRead} from './dispatch-window.mjs'
+import {tradeWindow,commitWindow,expiredHold,dueSubscriptions} from './trade-window.mjs'
+import {cloneTrade} from './public/domain.js'
+import {hydrate,storeRows,rowEnabled,migrateRows,rowDDL,lazyBook,indexPayments} from './book-rows.mjs'
+const regionalRows=meshMode&&process.env.XLX_REGION==='1'
+const rowsActive=regionalRows||!labSecret||rowEnabled(db)
+if(rowsActive)db.exec(rowDDL)
 const select=db.prepare('SELECT body, rev FROM books WHERE id=?')
-function read(id){let {body,rev}=select.get(id);return {rev,db:JSON.parse(body)}}
+function read(id){let {body,rev}=select.get(id);return {rev,db:lazyBook(db,id,rev,body)}}
 // 保存旧版快照并在一次事务中迁移两个账本，旧窗口的提交会触发版本冲突。
 db.exec('BEGIN IMMEDIATE')
 try{
   for(const id of ['demo','live']){
     const {db:book,rev}=read(id)
-    if(book.mixedVersion===1&&book.multiVersion===1&&book.swapVersion===1&&book.serviceVersion===1&&book.returnVersion===1&&book.usageVersion===2&&Array.isArray(book.materials)&&Array.isArray(book.supplyMoves)&&book.customers!==undefined&&book.products?.every(p=>Array.isArray(p.packs)))continue
+    if(book.mixedVersion===1&&book.multiVersion===1&&book.swapVersion===1&&book.serviceVersion===1&&book.returnVersion===1&&book.usageVersion===2&&Array.isArray(book.materials)&&(JSON.parse(select.get(id).body).__xlRows||Array.isArray(book.supplyMoves)&&book.customers!==undefined)&&book.products?.every(p=>Array.isArray(p.packs)))continue
     const sample=id==='demo'&&rev===0&&book.orders.length===180&&book.orders.every(o=>!o.phone)
     const upgraded=restoreBook(upgradeCustomers(book,sample))
     if(id==='demo'&&rev===2&&book.orders.length===180)withDemoPacks(upgraded)
@@ -88,12 +100,13 @@ try{
   }
   db.exec('COMMIT')
 }catch(e){db.exec('ROLLBACK');throw e}
+if(rowsActive&&!regionalRows)migrateRows(db)
 const traffic=visitStore(db),nativeImage=nativeCodes()
 const keyFor=accessKeys(db)
 db.exec('CREATE TABLE IF NOT EXISTS loss_photos(book TEXT NOT NULL,record INTEGER NOT NULL,jpeg BLOB NOT NULL,PRIMARY KEY(book,record))')
 const requests=support(db)
 const revisions=db.prepare('SELECT rev FROM books WHERE id=?')
-const viewCache=new Map()
+const viewCache=new Map(),quick=quickQueries(db,resolve(folder,'shop.sqlite'))
 const externalVersion=meshMode&&process.env.XLX_REGION==='1'?db.prepare('PRAGMA data_version'):null
 let observed=externalVersion?.get().data_version
 function invalidateReplica(){
@@ -101,6 +114,7 @@ function invalidateReplica(){
   const next=externalVersion.get().data_version
   if(observed===next)return
   viewCache.clear()
+  quick.clear();analyticsDB.clear()
   requests.invalidate()
   demand.invalidate()
   observed=next
@@ -114,12 +128,20 @@ function snapshot(id){
 }
 function adminView(id){
   const {rev,db:book}=snapshot(id),list=requests.rows(id)
-  return {rev,db:list.length?{...book,requests:list}:book}
+  if(!list.length)return {rev,db:book}
+  const copy=Object.defineProperties({},Object.getOwnPropertyDescriptors(book))
+  copy.requests=list
+  return {rev,db:copy}
 }
 const org=registry(db,snapshot)
 const staffDB=staff(db,snapshot,()=>org.all().map(c=>c.id),meshMode)
 function visible(id,user){
   const company=org.names(id).find(x=>x.id===id)
+  if(user.owner&&rowsActive){
+    const {body,rev}=select.get(id)
+    if(JSON.parse(body).__xlRows)return {[legacy]:id,rev,company}
+  }
+  if(!user.owner&&largeBook(select.get(id)))return {rev:revisions.get(id).rev,refresh:true,company}
   return user.owner?{...adminView(id),company}:{...staffView(user,adminView(id)),company}
 }
 function logged(user,book,event,ref,state,apply){
@@ -131,14 +153,31 @@ function logged(user,book,event,ref,state,apply){
     return result
   }catch(e){if(db.isTransaction)db.exec('ROLLBACK');throw e}
 }
-const demand=forecasts(db,snapshot)
-const daily=reports(db,adminView,undefined,demand.current)
-const care=carePlans(db,adminView)
+const filename=resolve(folder,'shop.sqlite')
+const analyticsDB=analytics(filename,db,requests)
+const projected=(type,fallback)=>(id,day)=>{
+  const row=select.get(id)
+  return largeBook(row)?historyView(db,id,row,day,type):fallback(id)
+}
+const demand=forecasts(db,projected('forecast',snapshot))
+const daily=reports(db,projected('daily',adminView),undefined,demand.current)
+const care=carePlans(db,projected('care',adminView))
+const careJob=id=>planCare(filename,db,id,care)
 const chat=chats(db,snapshot,requests)
 // 服务重启补跑。请求入口也按当前时刻检查，避免定时器间隔内收款或占货。
 const tickSymbol=Symbol('clock')
 const driverActor=Symbol('driver')
-const tracking=drivers(db,snapshot,staffDB.log,(id,t,rev)=>write(id,{op:'trip',action:'depart',id:t.id,rev,[driverActor]:'配送司机 · '+t.driver},'admin',true,tickSymbol),
+function driverRead(id,action){
+  if(!rowsActive||!action||!['list','alternatives','roster','issue','resolve','photo','revoke'].includes(action.op))return snapshot(id)
+  const row=select.get(id)
+  if(!largeBook(row))return snapshot(id)
+  const b=JSON.parse(row.body)
+  delete b.__xlRows
+  const rows=dispatchRows(db,id,b,{a:action,page:'drivers',get:k=>action[k]||''})
+  for(const [k,list] of Object.entries(rows))b[k]=values(list)
+  return {db:b,rev:row.rev}
+}
+const tracking=drivers(db,driverRead,staffDB.log,(id,t,rev)=>write(id,{op:'trip',action:'depart',id:t.id,rev,[driverActor]:'配送司机 · '+t.driver},'admin',true,tickSymbol),
   Date.now,(id,d,a,rev)=>write(id,{op:'motor',action:'receipt',id:a.bill,p:{status:a.status,note:a.note},rev,[motorInternal]:d.id,[driverActor]:'配送司机 · '+d.name},'admin',true,tickSymbol),
   (id,a,label)=>write(id,{...a,[driverActor]:'配送司机 · '+label},'admin',true,tickSymbol))
 tracking.purge()
@@ -147,7 +186,8 @@ if(process.env.XLX_CLOUD==='live'){
   const settings=readSettings(folder)
   if(!settings.live||!settings.secret||!process.env.XLX_PAY_FILE||process.env.XLX_PAY_LIVE!=='enabled'||process.env.XLX_PAY_DEMO!=='off')throw Error('正式云端必须启用真实微信登录与支付并禁用模拟通道')
 }
-const pay=payments({sql:db,read:snapshot,sweep,port:(labSecret?Number(process.env.XLX_LAB_GATE):port)+3,audit:staffDB.log,
+const tradeRead=(id,oid)=>rowsActive&&Number.isSafeInteger(oid)&&tradeWindow(db,id,{op:'paymentRead',id:oid},'admin')||snapshot(id)
+const pay=payments({sql:db,read:tradeRead,sweep,port:(labSecret?Number(process.env.XLX_LAB_GATE):port)+3,audit:staffDB.log,
   write:(id,action,confirmation)=>write(id,action,'admin',false,tickSymbol,null,confirmation),
   // 本机模拟回调在同一写入批次内走原验证器，避免回调再次进入正在等待的请求队列。
   transport:pairMode?async(url,packet)=>{
@@ -158,7 +198,31 @@ const pay=payments({sql:db,read:snapshot,sweep,port:(labSecret?Number(process.en
   simulationOn:process.env.XLX_PAY_DEMO!=='off',
   liveFile:process.env.XLX_PAY_LIVE==='enabled'?process.env.XLX_PAY_FILE:null,
   appId:()=>readSettings(folder).appid})
-const messages=notices(db,id=>adminView(id).db,{
+if(rowsActive)indexPayments(db)
+// A notification only needs its order or the arrived pickup queue.
+function selectedOrders(id,where,...params){
+  const {rev,body}=select.get(id)
+  if(!rowsActive||!JSON.parse(body).__xlRows)return snapshot(id)
+  const book=lazyBook(db,id,rev,body)
+  book.orders=db.prepare("SELECT payload FROM xl_records WHERE book=? AND kind='orders' AND ended IS NULL AND "+where+" ORDER BY pos")
+    .all(id,...params).map(x=>JSON.parse(x.payload))
+  return {rev,db:book}
+}
+const arrived="json_extract(payload,'$.status')='packed' AND json_extract(payload,'$.arrived') IS NOT NULL"
+function noticeView(id,oid){
+  if(!rowsActive)return adminView(id).db
+  const data=oid?selectedOrders(id,'entity=?',String(oid)):selectedOrders(id,arrived)
+  if(data===viewCache.get(id))return adminView(id).db
+  data.db.requests=requests.rows(id,data.db.orders.map(o=>o.id))
+  return data.db
+}
+function pendingPickupView(id,book){
+  if(!rowsActive||!book.pickup?.runs?.length)return book
+  const {orders}=selectedOrders(id,arrived).db
+  const ids=new Set(orders.map(x=>x.id))
+  return {orders,pickup:{runs:book.pickup.runs.filter(r=>ids.has(r.order))}}
+}
+const messages=notices(db,noticeView,{
   trial:process.env.XLX_NOTICE_TRIAL==='enabled'&&process.env.XLX_CLOUD!=='live',
   deliver:trialSender(()=>readSettings(folder)),busy:pay.refundPending
 })
@@ -180,11 +244,14 @@ if(!pairMode)setInterval(settle,4000).unref()
 if(!pairMode)setImmediate(settle)
 function sweep(id){
   const state=snapshot(id)
-  if(due(state.db))write(id,{op:'campaign',action:'tick',rev:state.rev},'admin',false,tickSymbol)
+  const at=minute()
+  const closing=rowsActive&&select.get(id).body.includes('"__xlRows":')?
+    db.prepare("SELECT 1 FROM xl_records INDEXED BY xl_open_group WHERE book=? AND kind='campaigns' AND ended IS NULL AND coalesce(json_extract(payload,'$.result'),'')='' AND json_extract(payload,'$.end')<=? LIMIT 1").get(id,at)||expiredHold(db,id,at):due(state.db,at)
+  if(closing)write(id,{op:'campaign',action:'tick',rev:state.rev},'admin',false,tickSymbol)
   const scheduled=snapshot(id)
-  if(nextDue(scheduled.db))write(id,{op:'issuePeriods',rev:scheduled.rev},'admin',false,tickSymbol)
+  if(rowsActive?(dueSubscriptions(db,id)??nextDue(scheduled.db)):nextDue(scheduled.db))write(id,{op:'issuePeriods',rev:scheduled.rev},'admin',false,tickSymbol)
   const latest=snapshot(id)
-  if(hasDuePickup(latest.db))write(id,{op:'pickupManage',action:'tick',rev:latest.rev},'admin',false,tickSymbol)
+  if(hasDuePickup(pendingPickupView(id,latest.db)))write(id,{op:'pickupManage',action:'tick',rev:latest.rev},'admin',false,tickSymbol)
   const final=snapshot(id)
   const completed=completion(final.db,trip=>tracking.mileage(id,trip))
   if(completed.length)write(id,{op:'motor',action:'complete',rev:final.rev,[motorInternal]:completed},'admin',false,tickSymbol)
@@ -196,7 +263,7 @@ sweepAll()
 if(!pairMode)setInterval(sweepAll,5000).unref()
 function runDaily(){
   try{demand.tick()}catch(e){console.error('销量预测失败，下一分钟重试',e.message)}
-  try{care.tick()}catch(e){console.error('客户维护清单生成失败，下一分钟重试',e.message)}
+  try{for(const {id} of db.prepare('SELECT id FROM books').all())careJob(id).catch(e=>console.error('客户维护分析暂未完成',e.message))}catch(e){console.error('客户维护清单生成失败，下一分钟重试',e.message)}
   try{daily.tick()}catch(e){console.error('经营日报生成失败，下一分钟重试',e.message)}
 }
 runDaily()
@@ -225,14 +292,21 @@ function write(id,a,role,mini=false,internal,user,confirmation){
   }
   if(role==='customer'&&a.op==='chat')return chat.visitor(id,a,mini)
   if(role==='customer'&&['browse','submit','subscribe'].includes(a.op)){
-    const b=snapshot(id).db
+    const b=a.invite&&rowsActive?tradeWindow(db,id,a,role)?.db||snapshot(id).db:snapshot(id).db
     const ref=invitation(b,a.invite,ownerFor(a.token))
     const entry=traffic.touch(id,b,ref?{...a,promo:b.channels.find(x=>x.id===ref.plan.channel).code}:a)
     a={...a,attribution:entry?.id||0}
   }
   // 轮询与查码只使用当前版本的只读快照，不申请写锁。
   if(role!=='admin'&&['browse','list','points','find','promoImage','performance'].includes(a.op)){
-    const {rev,db:book}=snapshot(id)
+    const storeRead=role==='store'&&rowsActive&&['list','find'].includes(a.op)&&Number.isSafeInteger(a.store)
+    const meta=storeRead?snapshot(id).db:null
+    const counter=storeRead&&largeBook(select.get(id))
+    const simple=storeRead&&!counter&&!meta.pickup?.runs.length&&!meta.family&&!meta.transit&&!meta.trips?.length
+    const findReady=storeRead&&a.op==='find'
+    const {rev,db:book}=counter?counterRead(db,id,select.get(id),a):findReady?selectedOrders(id,"json_extract(payload,'$.store')=? AND "+arrived,a.store):
+      simple?selectedOrders(id,"json_extract(payload,'$.store')=?",a.store):
+      rowsActive&&role==='customer'&&tradeWindow(db,id,a,role)||snapshot(id)
     const data=portal(book,role,id,a,companyKey,rev,mini,requests).data
     tracking.decorate(id,book,data)
     if(role==='store'&&a.op==='promoImage')return promoImage(id,data.code,publicPorts.customer)
@@ -243,7 +317,11 @@ function write(id,a,role,mini=false,internal,user,confirmation){
   }
   db.exec('BEGIN IMMEDIATE')
   try{
-    const originView=adminView(id)
+    if(role==='admin'&&user?.owner&&a.rev!==revisions.get(id).rev)throw Object.assign(Error('其他窗口已更新账本，请刷新后重试'),{status:409})
+    const window=rowsActive?tradeWindow(db,id,a,role):undefined
+    const requestRows=()=>requests.rows(id,window?.db.orders.map(o=>o.id))
+    const bulk=role==='admin'&&user?.owner&&['reset','restore'].includes(a.op)&&largeBook(select.get(id))
+    const originView=bulk?{rev:revisions.get(id).rev,db:JSON.parse(select.get(id).body)}:window?{rev:window.rev,db:{...window.db,requests:requestRows()}}:adminView(id)
     if(user)a=restrict(user,originView.db,a)
     if(role==='admin'&&(a.op==='loss'||a.op==='lossResolve'||a.op==='lossBatch'||a.lossId)&&!a[driverActor]&&!confirmation)staffDB.owner(user)
     if(a.op==='lossResolve'&&role==='admin'){
@@ -266,7 +344,8 @@ function write(id,a,role,mini=false,internal,user,confirmation){
     const summarize=book=>({...book,requests:book.requests||[],funds:book.funds?.events||[]})
     function audit(book,revision){
       requests.invalidate(id)
-      const from=summarize(originView.db),to=summarize({...book,requests:requests.rows(id)})
+      const from=bulk?{recordCounts:originView.db.__xlRows}:summarize(originView.db)
+      const to=bulk?{recordCounts:Object.fromEntries(Object.keys(originView.db.__xlRows).map(k=>[k,k.split('.').reduce((v,p)=>v?.[p],book)?.length||0]))}:summarize({...book,requests:requestRows()})
       const ids=Array.isArray(a.ids)?a.ids.filter(Number.isSafeInteger):[]
       const key=a.id||a.requestId||a.p?.lot||a.store||a.account
       if(!ids.length&&['number','string'].includes(typeof key))ids.push(key)
@@ -274,7 +353,7 @@ function write(id,a,role,mini=false,internal,user,confirmation){
         if(to[k]?.length>(from[k]?.length||0)){const idSet=new Set((from[k]||[]).map(x=>x.id));ids.push(...to[k].filter(x=>!idSet.has(x.id)).map(x=>x.id));break}
       }
       const ref=ids.map(x=>{
-        const o=to.orders.find(o=>o.id===x)||from.orders.find(o=>o.id===x)
+        const o=to.orders?.find(o=>o.id===x)||from.orders?.find(o=>o.id===x)
         return '#'+x+(o?' · XL'+o.date.replaceAll('-','').slice(2)+String(o.id).padStart(4,'0'):'')
       }).join(' ').slice(0,300)
       const event=a.op==='move'&&a.ids.length===1?('订单 · '+({unpaid:{paid:'确认收款',cancel:'取消预订'},paid:{packed:'分货'},packed:{done:'确认提货',paid:'撤回分货'},done:{packed:'撤销核销'}}[from.orders.find(o=>o.id===a.ids[0])?.status]?.[a.to]||actionName(a))):actionName(a)
@@ -292,16 +371,16 @@ function write(id,a,role,mini=false,internal,user,confirmation){
       if(['restore','reset'].includes(a.op))staffDB.revokeScopes(id,actor)
     }
     const noteOnly=role==='admin'?a.op==='requestUpdate':['apply','report','withdraw'].includes(a.op)
-    let {rev,db:book}=noteOnly?snapshot(id):read(id)
+    let {rev,db:book}=window?{rev:window.rev,db:cloneTrade(window.db)}:noteOnly?snapshot(id):read(id)
     let reply
     if(role!=='admin'){
-      const {data,changed}=portal(book,role,id,a,companyKey,rev,mini,requests)
+      const {data,changed}=portal(book,role,id,a,companyKey,rev,mini,requests,window?.used,window?.statement)
       if(!changed){db.exec('COMMIT');return data}
       if(employee){data.employee=employee.name;data.canEarn=!!employee.rights.payout;data.canPick=employee.rights.counter.includes('u')}
       reply=data
     }else{
       if(rev!==a.rev)throw Object.assign(Error('其他窗口已更新账本，请刷新后重试'),{status:409})
-      if(a.op==='issuePeriods'&&internal===tickSymbol)generatePeriods(book)
+      if(a.op==='issuePeriods'&&internal===tickSymbol)generatePeriods(book,undefined,window?.used)
       else if(confirmation?.transit){
         if(confirmation.cancel&&!billFor(book,confirmation.t.oid))change(book,{op:'move',ids:[a.id],to:'cancel'},true)
         recordTransit(book,total,confirmation.t,confirmation.day)
@@ -386,41 +465,47 @@ function write(id,a,role,mini=false,internal,user,confirmation){
         if(queued){
           db.exec('COMMIT')
           if(!pairMode)setImmediate(settle)
-          return {...visible(id,user),paymentPending:true}
+          return a.compact===true&&user?.owner?{rev,paymentPending:true}:{...visible(id,user),paymentPending:true}
         }
         if(!pairMode&&a.op==='weigh'&&a.delta<0)setImmediate(settle)
         const arrival=(a.lossId||a.op==='lossBatch')&&originView.db.orders.find(o=>o.id===a.id)?.arrived
-        reconcile(book,before)
+        reconcile(book,before,window?.used)
         if(arrival&&book.orders.find(o=>o.id===a.id)?.status==='packed')book.orders.find(o=>o.id===a.id).arrived=arrival
         requests.onChange(id,book,effect,old)
       }
     }
     if(noteOnly){
       audit(book,rev+1)
-      messages.observe(id,originView.db,{...book,requests:requests.rows(id)},rev+1,a.op)
+      messages.observe(id,originView.db,{...book,requests:requestRows()},rev+1,a.op)
       db.prepare('UPDATE books SET rev=rev+1 WHERE id=?').run(id)
       db.exec('COMMIT')
-      viewCache.set(id,{db:book,rev:rev+1})
+      if(window)viewCache.delete(id)
+      else viewCache.set(id,{db:book,rev:rev+1})
+      if(a.compact===true&&user?.owner)return {ok:true,rev:rev+1}
       return confirmation||a[driverActor]?{ok:true}:reply||visible(id,user)
     }
-    if(book.motor&&!['restore','reset'].includes(a.op)){
+    const accountingOnly=window&&(a.op==='funds'&&window.manual||a.op==='partner'&&a.action==='review')
+    if(!accountingOnly&&book.motor&&!['restore','reset'].includes(a.op)){
       const completed=completion(book,trip=>tracking.mileage(id,trip))
       if(completed.length)change(book,{op:'motor',action:'complete',[motorInternal]:completed},true)
     }
-    pay.guardStock(id,book)
-    const body=JSON.stringify(book)
-    if(Buffer.byteLength(body)>12*1024*1024)throw Error('账本超过单机版容量，请先导出并归档')
+    if(!accountingOnly)pay.guardStock(id,book)
+    const body=window?commitWindow(db,window,book):rowsActive?storeRows(db,id,rev+1,book):JSON.stringify(book)
     db.prepare('INSERT INTO history(id,rev,body) SELECT id,rev,body FROM books WHERE id=?').run(id)
     db.prepare('DELETE FROM history WHERE id=? AND rev<?').run(id,rev-9)
     audit(book,rev+1)
-    messages.observe(id,originView.db,{...book,requests:requests.rows(id)},rev+1,a.op)
+    messages.observe(id,originView.db,{...book,requests:requestRows()},rev+1,a.op)
     db.prepare('UPDATE books SET rev=rev+1,body=? WHERE id=?').run(body,id)
     db.exec('COMMIT')
-    viewCache.set(id,{db:book,rev:rev+1})
+    quick.clear()
+    if(!window)analyticsDB.clear()
+    if(window)viewCache.delete(id)
+    else viewCache.set(id,{db:book,rev:rev+1})
+    if(a.compact===true&&user?.owner)return {ok:true,rev:rev+1}
     return confirmation||a[driverActor]?{ok:true}:reply||visible(id,user)
   }catch(e){if(db.isTransaction)db.exec('ROLLBACK');requests.invalidate(id);viewCache.delete(id);throw e}
 }
-const files={'/':'index.html','/style.css':'style.css','/domain.js':'domain.js','/icons.js':'icons.js','/app.js':'app.js','/farm.svg':'farm.svg','/logo.svg':'logo.svg'}
+const files={'/quick.js':'quick.js','/quick.css':'quick.css','/':'index.html','/style.css':'style.css','/domain.js':'domain.js','/icons.js':'icons.js','/app.js':'app.js','/farm.svg':'farm.svg','/logo.svg':'logo.svg'}
 files['/daily.js']='daily.js'
 files['/purchases.js']='purchases.js'
 files['/storefees.js']='storefees.js'
@@ -481,7 +566,7 @@ function monitorAction(a,actor,type='monitor'){
     tell({type,id,a,who:actor.name+' · '+actor.login})
   })
 }
-const endpoints=new Set(['api','session','team','access','companies','notices','wxpay','recovery','amap','care','driver','revision','forecast','daily','advisor','channels','lossPhoto'])
+const endpoints=new Set(['query','api','export','panel','session','team','access','companies','notices','wxpay','recovery','amap','care','driver','revision','forecast','daily','advisor','channels','lossPhoto'])
 function observe(req,res,role){
   if(!managed||maintenance||req.url==='/health'||req.url==='/monitor'||req.url==='/cluster'||req.url==='/quit')return
   const route=req.url.split('?')[0]
@@ -531,7 +616,12 @@ function serve(role){
     res.setHeader('Cross-Origin-Resource-Policy','same-origin')
     res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
     observe(req,res,role)
-    const json=(x,code=200)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(x))}
+    const json=(x,code=200)=>{
+      if(x?.[legacy])return sendStream(filename,res,x[legacy],null,x).catch(e=>{
+        if(res.headersSent)res.destroy()
+        else json({error:e.message},e.status||500)
+      })
+      res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(x))}
     try{
       if(labSecret&&(req.headers['x-xlx-lab']!==labSecret||labOffline))return json({error:'演练节点仅通过统一入口访问'},labOffline?503:403)
       if(req.headers.host!==host)return json({error:'仅限本机访问'},403)
@@ -539,7 +629,12 @@ function serve(role){
         res.setHeader('Connection','close')
         return json({error:'站点切换中，请稍后再试'},503)
       }
-      if(externalVersion&&(req.method==='POST'||req.url.startsWith('/api/')||!req.url.includes('.')))invalidateReplica()
+      if(externalVersion&&(req.method==='POST'||req.url.startsWith('/api/')||req.url.startsWith('/query/')||!req.url.includes('.')))invalidateReplica()
+      if(changes&&role==='admin'&&req.url==='/_ha-rows'&&req.method==='POST'){
+        const count=migrateRows(db)
+        viewCache.clear()
+        return json({ok:true,count})
+      }
       if(changes&&role==='admin'&&req.url==='/_ha-changes'&&req.method==='POST')return json(changes())
       if(pairMode&&role==='admin'&&req.url==='/_ha-clock'&&req.method==='POST'){await pairClock();return json({ok:true})}
       const catalog=/^\/companies\/(demo|live)$/.exec(req.url)
@@ -621,7 +716,12 @@ function serve(role){
           staffDB.owner(actor)
           if(req.method==='GET'){
             const q=new URL(req.url,'http://'+host).searchParams
-            return json(org.report(q.get('book'),q.get('from'),q.get('to')))
+            const id=q.get('book'),from=q.get('from'),to=q.get('to')
+            if(org.known(id)&&org.names(id).some(c=>largeBook(select.get(c.id)))){
+              const data=await analyticsDB.special({type:'companies',id,from,to})
+              staffDB.owner(current());return json(data)
+            }
+            return json(org.report(id,from,to))
           }
           const a=await body()
           return json(logged(actor,a.book,a.action==='create'?'新增公司':'修改公司','公司资料',org.all,()=>org.edit(a)))
@@ -667,7 +767,13 @@ function serve(role){
           staffDB.owner(current())
           if(req.method!=='GET')return json({error:'请使用查询接口'},405)
           sweep(book)
-          return json(advise(snapshot(book).db,demand.current(book),Number(q.get('days')||90),Number(q.get('depth')||7)))
+          const days=Number(q.get('days')||90),depth=Number(q.get('depth')||7)
+          if(largeBook(select.get(book))){
+            const {series,units,...plan}=demand.current(book)
+            const data=await analyticsDB.special({type:'advisor',id:book,plan,days,depth})
+            staffDB.owner(current());return json(data)
+          }
+          return json(advise(snapshot(book).db,demand.current(book),days,depth))
         }
         const promoPath=/^\/channels\/((?:demo|live)\d*)$/.exec(req.url)
         if(promoPath){
@@ -753,6 +859,92 @@ function serve(role){
           return json(await pay.admin(paymentPath[1],a,actor))
         }
         const actor=current()
+        const streamPath=/^\/book-stream\/((?:demo|live)\d*)\?rev=(\d+)$/.exec(req.url)
+        if(streamPath){
+          const id=streamPath[1],rev=Number(streamPath[2])
+          staffDB.owner(actor)
+          staffDB.allowed(actor,id)
+          if(labSecret||!rowsActive)return json({error:'演练环境请使用整站快照'},409)
+          if(!org.known(id))return json({error:'公司不存在'},404)
+          const guard=()=>{
+            const user=current()
+            staffDB.owner(user);staffDB.allowed(user,id)
+            if(maintenance||ledgerLocked||rev!==revisions.get(id)?.rev)
+              throw Object.assign(Error('账本已更新或正在维护，请刷新后重试'),{status:409})
+          }
+          guard()
+          if(req.method==='GET'){
+            staffDB.log(actor,id,'导出加密账本','版本 '+rev)
+            return await sendBook(folder,id,rev,res)
+          }
+          if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/octet-stream')
+            return json({error:'请求来源不正确'},403)
+          staffDB.confirmRestore(actor,decodeURIComponent(req.headers['x-xlx-confirm']||''))
+          const outcome=await receiveBook(folder,id,req,apply=>{
+            db.exec('BEGIN IMMEDIATE')
+            try{
+              guard()
+              const x=apply(db,rev)
+              tracking.guard(id,{op:'restore'},{},{})
+              db.prepare('DELETE FROM loss_photos WHERE book=?').run(id)
+              daily.reset(id);care.reset(id);demand.reset(id);chat.reset(id)
+              if(id==='live')db.exec('DELETE FROM portal_keys')
+              else db.prepare('DELETE FROM company_keys WHERE book=?').run(id)
+              staffDB.revokeScopes(id,actor)
+              messages.observe(id,{},{},rev+1,'restore')
+              staffDB.log(actor,id,'恢复加密账本','来自版本 '+x.source+' · '+x.orders+' 笔订单',null,null,rev+1)
+              db.exec('COMMIT')
+              return {...x,rev:rev+1}
+            }catch(e){if(db.isTransaction)db.exec('ROLLBACK');throw e}
+            finally{viewCache.delete(id);requests.invalidate(id);quick.clear();analyticsDB.clear()}
+          })
+          return json(outcome)
+        }
+        const work=/^\/api\/((?:demo|live)\d*)(?:\?part=(\d+))?$/.exec(req.url)
+        if(work&&req.method==='GET'&&!actor.owner){
+          const id=work[1]
+          staffDB.allowed(actor,id);sweep(id)
+          if(!largeBook(select.get(id)))return json(visible(id,actor))
+          const user={rights:actor.rights,stores:actor.stores},part=Math.min(1e7,Math.max(1,+work[2]||1))
+          const data=await analyticsDB.special({type:'staff',id,part,user})
+          const now=current();staffDB.allowed(now,id)
+          if(actor.id!==now.id||JSON.stringify(user)!==JSON.stringify({rights:now.rights,stores:now.stores}))throw Error('权限已更新，请重新登录')
+          return json({...data,company:org.names(id).find(x=>x.id===id)})
+        }
+        const download=/^\/export\/((?:demo|live)\d*)(?:\?.*)?$/.exec(req.url)
+        if(download&&req.method==='GET'){
+          const id=download[1]
+          staffDB.owner(actor);staffDB.allowed(actor,id)
+          if(!org.known(id))return json({error:'公司不存在'},404)
+          sweep(id)
+          const params=new URL(req.url,'http://'+host).searchParams
+          const meta=labSecret&&params.get('kind')==='backup'?{version:36,book:id,hits:traffic.list(id),rev:Number(params.get('rev'))}:undefined
+          if(!meta&&params.get('kind')==='backup')throw Error('请使用加密备份')
+          staffDB.log(actor,id,'流式导出',meta?'演练账本':String(params.get('kind')||'orders').slice(0,32))
+          return await sendStream(filename,res,id,params,meta)
+        }
+        const viewPage=/^\/panel\/((?:demo|live)\d*)(?:\?.*)?$/.exec(req.url)
+        if(viewPage&&req.method==='GET'){
+          const id=viewPage[1]
+          staffDB.owner(actor)
+          staffDB.allowed(actor,id)
+          if(!org.known(id))return json({error:'公司不存在'},404)
+          sweep(id)
+          const data=await analyticsDB.view(id,new URL(req.url,'http://'+host).searchParams)
+          staffDB.owner(current())
+          return json({...data,company:org.names(id).find(x=>x.id===id)})
+        }
+        const fast=/^\/(?:query|api(?=\/[^?]+\?))\/((?:demo|live)\d*)(?:\?.*)?$/.exec(req.url)
+        if(fast&&req.method==='GET'){
+          const id=fast[1]
+          staffDB.owner(actor)
+          staffDB.allowed(actor,id)
+          if(!org.known(id))return json({error:'公司不存在'},404)
+          sweep(id)
+          const data=await quick.query(id,new URL(req.url,'http://'+host).searchParams)
+          staffDB.owner(current())
+          return json(data)
+        }
         const access=/^\/access(?:\/(live\d*))?$/.exec(req.url)
         if(req.method==='GET'&&access){
           const b=access[1]||'live'
@@ -807,7 +999,7 @@ function serve(role){
           return json(demand.get(book,part))
         }
         const carePath=/^\/care\/((?:demo|live)\d*)$/.exec(req.url)
-        if(carePath&&req.method==='GET'){staffDB.allowed(actor,carePath[1],'care');return json(care.get(carePath[1]))}
+        if(carePath&&req.method==='GET'){staffDB.allowed(actor,carePath[1],'care');await careJob(carePath[1]);staffDB.allowed(current(),carePath[1],'care');return json(care.get(carePath[1],true))}
         const dailyPath=/^\/daily\/((?:demo|live)\d*)(?:\/(\d{4}-\d{2}-\d{2}))?(?:\/(rebuild|time)(?:\/(\d{2}:\d{2}))?)?$/.exec(req.url)
         if(dailyPath){
           const [,book,day,action,at]=dailyPath
@@ -841,6 +1033,7 @@ function serve(role){
         throw e
       }
     }catch(e){
+      if(res.headersSent){res.destroy();return}
       res.monitorFault=!!(e.code||e instanceof TypeError||e instanceof ReferenceError)
       json({error:e.code||e instanceof TypeError||e instanceof SyntaxError?'输入格式有误或数据库暂不可用':e.message},e.status||400)
     }

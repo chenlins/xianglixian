@@ -1,0 +1,130 @@
+name: xlx-compare74
+services:
+  prepare:
+    image: xlx-region-node:7.4
+    volumes: [fixture:/state]
+    command: ["node","-e","require('node:fs').mkdirSync('/state/seed')"]
+  xlxa:
+    image: xlx-region-node:7.4
+    init: true
+    environment:
+      XLX_MILLION: "isolated"
+      XLX_MEMBER: a
+      XLX_MESH_KEY: ${XLX_LAB_TOKEN:?isolated test key required}
+      XLX_HOST_MODE: "1"
+      XLX_REGION: "1"
+      XLX_COMPARE_TEST: "3"
+      XLX_MESH_PUBLIC: "36186"
+      XLX_HOST_IP: 10.208.11.11
+      XLX_ENGINE_ID: ${XLX_LAB_ENGINE:?local docker required}
+      XLX_ENGINE_VERSION: ${XLX_LAB_VERSION:?local docker required}
+    networks:
+      sample:
+        ipv4_address: 10.208.11.11
+    volumes: [a_data:/state, fixture:/fixture, "./tools/million-init.mjs:/app/million-init.mjs:ro"]
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    command: ["sh","-c","node million-init.mjs && exec node src/mesh-node.mjs"]
+    ports:
+      - "127.0.0.1:36186:29186"
+      - "127.0.0.1:36187:29187"
+      - "127.0.0.1:36188:29188"
+      - "127.0.0.1:36189:29189"
+      - "127.0.0.1:36190:29190"
+  gatea:
+    image: xlx-region-gateway:7.4
+    init: true
+    cap_drop: [ALL]
+    network_mode: service:xlxa
+    environment:
+      XLX_GATEWAY: g1
+      XLX_MESH_KEY: ${XLX_LAB_TOKEN:?isolated test key required}
+      XLX_REGION: "1"
+      XLX_COMPARE_TEST: "3"
+  xlxb:
+    image: xlx-region-node:7.4
+    init: true
+    environment:
+      XLX_MILLION: "isolated"
+      XLX_MEMBER: b
+      XLX_MESH_KEY: ${XLX_LAB_TOKEN:?isolated test key required}
+      XLX_HOST_MODE: "1"
+      XLX_REGION: "1"
+      XLX_COMPARE_TEST: "3"
+      XLX_MESH_PUBLIC: "36286"
+      XLX_HOST_IP: 10.208.12.11
+      XLX_ENGINE_ID: ${XLX_LAB_ENGINE:?local docker required}
+      XLX_ENGINE_VERSION: ${XLX_LAB_VERSION:?local docker required}
+    networks:
+      sample:
+        ipv4_address: 10.208.12.11
+    volumes: [b_data:/state, fixture:/fixture, "./tools/million-init.mjs:/app/million-init.mjs:ro"]
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    command: ["sh","-c","node million-init.mjs && exec node src/mesh-node.mjs"]
+    ports:
+      - "127.0.0.1:36286:29186"
+      - "127.0.0.1:36287:29187"
+      - "127.0.0.1:36288:29188"
+      - "127.0.0.1:36289:29189"
+      - "127.0.0.1:36290:29190"
+  gateb:
+    image: xlx-region-gateway:7.4
+    init: true
+    cap_drop: [ALL]
+    network_mode: service:xlxb
+    environment:
+      XLX_GATEWAY: g2
+      XLX_MESH_KEY: ${XLX_LAB_TOKEN:?isolated test key required}
+      XLX_REGION: "1"
+      XLX_COMPARE_TEST: "3"
+  xlxc:
+    image: xlx-region-node:7.4
+    init: true
+    environment:
+      XLX_MILLION: "isolated"
+      XLX_MEMBER: c
+      XLX_MESH_KEY: ${XLX_LAB_TOKEN:?isolated test key required}
+      XLX_HOST_MODE: "1"
+      XLX_REGION: "1"
+      XLX_COMPARE_TEST: "3"
+      XLX_MESH_PUBLIC: "36386"
+      XLX_HOST_IP: 10.208.13.11
+      XLX_ENGINE_ID: ${XLX_LAB_ENGINE:?local docker required}
+      XLX_ENGINE_VERSION: ${XLX_LAB_VERSION:?local docker required}
+    networks:
+      sample:
+        ipv4_address: 10.208.13.11
+    volumes: [c_data:/state, fixture:/fixture, "./tools/million-init.mjs:/app/million-init.mjs:ro"]
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    command: ["sh","-c","node million-init.mjs && exec node src/mesh-node.mjs"]
+    ports:
+      - "127.0.0.1:36386:29186"
+      - "127.0.0.1:36387:29187"
+      - "127.0.0.1:36388:29188"
+      - "127.0.0.1:36389:29189"
+      - "127.0.0.1:36390:29190"
+  gatec:
+    image: xlx-region-gateway:7.4
+    init: true
+    cap_drop: [ALL]
+    network_mode: service:xlxc
+    environment:
+      XLX_GATEWAY: g3
+      XLX_MESH_KEY: ${XLX_LAB_TOKEN:?isolated test key required}
+      XLX_REGION: "1"
+      XLX_COMPARE_TEST: "3"
+networks:
+  sample:
+    ipam:
+      config:
+        - subnet: 10.208.0.0/16
+volumes:
+  a_data:
+  b_data:
+  c_data:
+  fixture:

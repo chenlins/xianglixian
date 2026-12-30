@@ -31,16 +31,19 @@ function plot(t,h){
 export function mountDrivers({db,book,rev,esc:h,money,commit,panel,drawer,warn,msg,go,checkUpdates}){
   const view=document.querySelector('#view'),key='driverTrip.'+book
   let id=Number(sessionStorage.getItem(key))||db.trips?.find(t=>!t.cancelled)?.id,task,at,loading=0
-  const call=(op,x={})=>post('/driver/'+book,{op,rev,id,...x})
+  let history=1
+  const call=(op,x={})=>post('/driver/'+book,{op,rev,id,routePage:history,...x})
   const fee=v=>money(v,true)
   view.innerHTML=`<div class="drvDesk">
     <div class="drvBar"><div class="drvHeading">车次监控 <small id="drvTime">正在同步</small></div>
-      <div class="row"><select aria-label="选择车次" id="drvChoice"></select>${btn('reload','刷新')}</div></div>
+      <div class="row"><span id="drvPager"></span><select aria-label="选择车次" id="drvChoice"></select>${btn('reload','刷新')}</div></div>
     <div id="drvContent"></div></div>`
   const root=view.querySelector('.drvDesk'),el=root.querySelector('#drvContent'),choice=root.querySelector('select')
   const current=()=>root.isConnected
   const guarded=fn=>async(...args)=>{try{if(current())await fn(...args)}catch(e){if(current())warn(e.message)}}
   function render(d){
+    const pg=d.page
+    document.querySelector('#drvPager').innerHTML=pg?`${pg.number>1?btn('page:'+(pg.number-1),'上一页'):''} ${pg.number}/${pg.pages} 页 ${pg.number<pg.pages?btn('page:'+(pg.number+1),'下一页'):''}`:''
     task=d.tasks.find(t=>t.id===id)||d.tasks[0]
     at=d.at
     const t=task
@@ -54,7 +57,7 @@ export function mountDrivers({db,book,rev,esc:h,money,commit,panel,drawer,warn,m
     const html=d.tasks.map(r=>`<option value="${r.id}">${h(r.no+' · '+r.vehicle+' · '+r.driver+' · '+r.state+(r.open?' · 异常 '+r.open:''))}</option>`).join('')
     if(html!==choice.innerHTML&&document.activeElement!==choice)choice.innerHTML=html
     choice.value=id
-    const n=t.stops.filter(s=>s.received&&!s.handed).length,old=db.trips.find(q=>q.id===t.id)?.costs
+    const n=t.stops.filter(s=>s.received&&!s.handed).length,old=t.costs||db.trips.find(q=>q.id===t.id)?.costs
     const unresolved=d.tasks.filter(x=>x.open&&x.id!==id)
     const status=state(t,at)
     const fix=t.fix
@@ -118,6 +121,7 @@ export function mountDrivers({db,book,rev,esc:h,money,commit,panel,drawer,warn,m
     const key=e.target.closest('[data-driver]')?.dataset.driver
     if(!key)return
     const [cmd,index]=key.split(':'),t=task
+    if(cmd==='page'){history=+index;id=0;return refresh()}
     if(cmd==='reload')return refresh()
     if(cmd==='motor')return go('motor')
     if(cmd==='fleet')return go('fleet')
@@ -131,7 +135,7 @@ export function mountDrivers({db,book,rev,esc:h,money,commit,panel,drawer,warn,m
       return
     }
     if(cmd==='cost'){
-      const old=db.trips.find(q=>q.id===id).costs
+      const old=t.costs||db.trips.find(q=>q.id===id).costs
       return panel('核对油费 · '+title,`<p>轨迹 ${km(t.distance)}，定位中断 ${t.gaps} 段。请对照里程表与加油记录。</p><p>将油费从 ${fee(old.fuel)} 调整为 ${fee(t.fuel)}，其余费用保持原值。同步更正资金流水和订单利润分摊。如需按票据录入，请使用配送管理的费用更正。</p>`,()=>commit({op:'trip',action:'cost',id:t.id,costs:{...old,fuel:t.fuel},reason:'GPS 轨迹 '+km(t.distance)+' · 店主核对油费'},'油费与利润分摊已更新'),'确认更正')
     }
     const issue=cmd==='issue',resolve=cmd==='resolve'

@@ -12,7 +12,7 @@ const entity={orders:'订单',customers:'客户',movements:'库存流水',supply
 const tableKeys={wx_jobs:['number'],wx_notifications:['book','id'],wx_sim:['number']}
 const index=(list,id)=>new Map(list.map(x=>[id(x),x]))
 function load(db){
-  const books=db.prepare('SELECT id,rev,body FROM books ORDER BY id').all().map(r=>({id:r.id,rev:r.rev,body:JSON.parse(r.body)}))
+  const books=db.prepare('SELECT id,rev,body FROM books ORDER BY id').all().map(r=>({id:r.id,rev:r.rev,body:hydrate(db,r.id,r.rev,r.body)}))
   const rows={}
   for(const k of Object.keys(tableKeys))rows[k]=db.prepare('SELECT * FROM '+k+' ORDER BY '+tableKeys[k].join(',')).all()
   return {books,rows}
@@ -139,11 +139,11 @@ function checkPayments(snapshot,books){
     }
   }
 }
+import {hydrate,storeRows,rowEnabled} from './book-rows.mjs'
 function writeBusiness(db,changes,edits){
   for(const [id,book] of changes){
     db.prepare('INSERT INTO history(id,rev,body) SELECT id,rev,body FROM books WHERE id=?').run(id)
-    const text=JSON.stringify(book)
-    insist(Buffer.byteLength(text)<=12*1024*1024,'账本超出单机容量')
+    const text=rowEnabled(db)?storeRows(db,id,db.prepare('SELECT rev FROM books WHERE id=?').get(id).rev+1,book):JSON.stringify(book)
     db.prepare('UPDATE books SET body=?,rev=rev+1 WHERE id=?').run(text,id)
   }
   for(const [k,items] of Object.entries(edits))for(const {exists,row} of items){

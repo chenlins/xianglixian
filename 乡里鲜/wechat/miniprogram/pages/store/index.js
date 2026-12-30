@@ -42,7 +42,7 @@ Page({
         this.setData({store:null,stores:d.stores,error:'',index:this.data.index<d.stores.length?this.data.index:0})
       }else{
         const auth=app.staff
-        const d=await app.call('store','list',auth)
+        const d=await app.call('store','list',{...auth,historyPage:this.historyNumber||1})
         if(app.staff===auth&&!this.data.panel)this.accept(d)
       }
     }catch(e){this.handle(e)}finally{this.fetching=false}
@@ -55,6 +55,8 @@ Page({
   accept(d){
     if(this.data.store&&this.rev>d.rev)return
     this.rev=d.rev
+    this.historyNumber=d.historyPage?.number||1
+    this.setData({historyPage:d.historyPage||null})
     this.orders=d.orders.map(view)
     this.setData({lossHistory:d.lossHistory||[],periodsDue:d.periods||[],activities:d.activities||[],promos:d.promos||[],error:'',store:d.store,employee:d.employee||'',canEarn:d.canEarn!==false,password:'',late:null,contactPhone:'',lateDone:d.lateDone||[],overdue:this.orders.filter(o=>o.pickup?.late).sort((a,b)=>a.pickup.until.localeCompare(b.pickup.until)),campaigns:d.campaigns,deliveries:d.deliveries||[],day:this.data.day||d.today,today:d.today,panel:'',access:'',input:'',match:null})
     this.filterRows()
@@ -93,6 +95,7 @@ Page({
   toggleStaff(){this.setData({useStaff:!this.data.useStaff,access:'',password:''})},
   field(e){this.setData({[e.currentTarget.dataset.key]:e.detail.value})},
   search(e){this.setData({query:e.detail.value});this.filterRows()},
+  historyNav(e){if(!this.fetching){this.historyNumber=+e.currentTarget.dataset.page;this.setData({day:'all'});this.refresh()}},
   changeDay(e){this.setData({day:e.currentTarget.dataset.day||e.detail.value,filter:0,query:''});this.filterRows()},
   changeStatus(e){this.setData({filter:+e.currentTarget.dataset.index});this.filterRows()},
   filterRows(){
@@ -120,10 +123,11 @@ Page({
     const auth=app.staff
     if(!auth)return
     try{
-      const {statement:a}=await app.call('store','earnings',auth)
+      const {mode='orders',offset}=e?.currentTarget?.dataset||{}
+      const {statement:a}=await app.call('store','earnings',{...auth,feeMode:mode,feeOffset:Number(offset)||0,...(offset!=null?{feeRev:this.feeData?.rev}:{})})
       if(app.staff!==auth||this.data.store?.id!==auth.store)return
       this.feeData=a
-      this.setData({panel:'earnings',error:'',feeRule:a.term+' · 佣金 '+a.rate/100+'% · 提货费 '+money(a.piece)+'/单位',
+      this.setData({panel:'earnings',feePage:a.page||null,error:'',feeRule:a.term+' · 佣金 '+a.rate/100+'% · 提货费 '+money(a.piece)+'/单位',
         feeTotals:[['累计佣金',a.commission],['累计提货费',a.pickup],['已实收',a.paid],['待结金额',a.due],['售后待扣回',a.credit],['抵扣后应收',a.netDue]].map(([name,v])=>({name,value:money(v)})),
         feeDates:'逾期 '+money(a.late)+' · 今日 '+money(a.now)+' · 未来 3 天 '+money(a.soon)})
       this.feeTab({currentTarget:{dataset:{mode:e?.currentTarget?.dataset?.mode||'orders'}}})
@@ -133,6 +137,7 @@ Page({
     if(!this.feeData||this.data.panel!=='earnings')return
     const mode=e.currentTarget.dataset.mode
     const a=this.feeData
+    if(a.page&&mode!==a.page.mode)return this.earnings(e)
     this.feeItems=mode==='orders'?a.rows.slice().sort((x,y)=>Number(!!y.remaining)-Number(!!x.remaining)||y.day.localeCompare(x.day)).map(r=>({
       no:r.no,title:r.remaining<0?'待扣回 '+money(-r.remaining):r.remaining?'待结 '+money(r.remaining):'已结清',
       subtitle:(r.tripNo?r.tripNo+' · ':'')+(r.groupTitle?r.groupTitle+' · ':'')+(r.legacy?'历史 ':'核销 ')+r.day+' · 到期 '+r.due,
@@ -156,7 +161,7 @@ Page({
   },
   clearFees(){
     this.feeData=null;this.feeItems=[]
-    this.setData({lossHistory:[],showLossHistory:false,report:null,agreements:[],periodsDue:[],feeMode:'',feeMore:false,feeList:[],feeTotals:[],feeRule:'',feeDates:'',feeExpanded:''})
+    this.setData({feePage:null,lossHistory:[],showLossHistory:false,report:null,agreements:[],periodsDue:[],feeMode:'',feeMore:false,feeList:[],feeTotals:[],feeRule:'',feeDates:'',feeExpanded:''})
   },
   manifest(){
     const list=this.orders.filter(o=>this.data.day==='all'||(o.pickupDay||o.date)===this.data.day)

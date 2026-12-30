@@ -96,7 +96,8 @@ export function vehicleParts(m){
 }
 function costMap(db){
   const m=db.motor,parts=vehicleParts(m)
-  for(const r of m.runs)if(r.driver)parts.get(r.id).labor=wages(r,get(db.trips,r.id))
+  const trips=new Map(db.trips.map(t=>[t.id,t]))
+  for(const r of m.runs)if(r.driver&&(!db.dispatchWindow||trips.has(r.id)))parts.get(r.id).labor=wages(r,trips.get(r.id)||get(db.trips,r.id))
   for(const x of m.months)for(const l of spread(x.amount,monthRuns(m,x).map(r=>r.id)))parts.get(l.trip).labor=l.amount
   return parts
 }
@@ -125,8 +126,10 @@ function loose(db,x,apply){
 }
 export function refreshCosts(db,apply,extra=new Map()){
   const m=db.motor,values=costMap(db)
+  const trips=new Map(db.trips.map(t=>[t.id,t]))
   for(const r of m.runs){
-    const t=get(db.trips,r.id),v=values.get(r.id),next={...t.costs}
+    if(db.dispatchWindow&&!trips.has(r.id))continue
+    const t=trips.get(r.id)||get(db.trips,r.id),v=values.get(r.id),next={...t.costs}
     if(r.driver)next.labor=v.labor
     if(r.vehicle)next.fuel=v.fuel
     next.other+=extra.get(t.id)||0

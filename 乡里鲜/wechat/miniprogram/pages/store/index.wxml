@@ -23,6 +23,10 @@
   </view>
   <block wx:else>
     <view class="between"><text class="heading">{{store.name}} {{employee}}</text><text class="link" bindtap="exit">切换门店</text></view>
+    <view class="box spaced" wx:if="{{historyPage.pages>1}}">
+      <view class="between"><text class="link" wx:if="{{historyPage.number>1}}" data-page="{{historyPage.number-1}}" bindtap="historyNav">上一页</text> 已提货记录 {{historyPage.number}}/{{historyPage.pages}} 页 · 共 {{historyPage.count}} 笔 <text class="link" wx:if="{{historyPage.number&lt;historyPage.pages}}" data-page="{{historyPage.number+1}}" bindtap="historyNav">下一页</text></view>
+      <view class="muted">未提货单持续显示。日期、搜索和清点按当前页筛选。</view>
+    </view>
     <view wx:if="{{store.location}}" class="link gap" bindtap="navigateStore">本店地图 ›</view>
     <view wx:if="{{lossHistory.length}}" class="card">
       <view class="between" bindtap="toggleLossHistory"><text class="strong">本店配送货损 · 最近 {{lossHistory.length}} 条</text><text class="link">{{showLossHistory?'收起':'查看'}}</text></view>
@@ -178,6 +182,11 @@
           <button class="{{feeMode==='orders'?'primary':'outline'}} grow" bindtap="feeTab" data-mode="orders">订单明细</button>
           <button class="{{feeMode==='bills'?'primary':'outline'}} grow" bindtap="feeTab" data-mode="bills">结算记录</button>
           <button class="outline" bindtap="earnings" data-mode="{{feeMode}}">刷新</button>
+        </view>
+        <view class="between spaced" wx:if="{{feePage}}">
+          <button class="outline" wx:if="{{feePage.start>0}}" bindtap="earnings" data-mode="{{feeMode}}" data-offset="{{feePage.start-feePage.size}}">上一页</button>
+          <text class="muted">共 {{feePage.count}} 笔 · 第 {{feePage.start/feePage.size+1}} 页</text>
+          <button class="outline" wx:if="{{feePage.start+feePage.size &lt; feePage.count}}" bindtap="earnings" data-mode="{{feeMode}}" data-offset="{{feePage.start+feePage.size}}">下一页</button>
         </view>
         <view class="task" wx:for="{{feeList}}" wx:key="no" data-no="{{item.no}}" bindtap="toggleFee">
           <view class="between"><text class="strong">{{item.no}}</text><text>{{item.title}}</text></view>

@@ -12,7 +12,7 @@ export function mountMesh({esc:h,table,vm=false,regional=false}){
   let busy=false,ended=false,page=0,last=null,tab=regional?'race':'gateway'
   function size(value){
     const n=Number(value||0)
-    return n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KiB':(n/1048576).toFixed(2)+' MiB'
+    return n>=1073741824?(n/1073741824).toFixed(2)+' GiB':n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KiB':(n/1048576).toFixed(2)+' MiB'
   }
   function replication(d){
     const f=d.feed
@@ -26,6 +26,32 @@ export function mountMesh({esc:h,table,vm=false,regional=false}){
       <span>分片柱高按累计压缩量显示，汇总含清单</span></div>
       <div class="shardNote">请求按最近 60 秒统计，P95 含排队和冲突重算。传输量为本次启动后确认的压缩内容，不含网络协议与副本开销。</div>
     </section>`
+  }
+  function storagePanel(d){
+    const a=d.archive||{},f=d.feed||{},rows=a.history||[],seq=a.cleaned||0
+    const hot=Math.max(0,(f.bytes||0)-(a.bytes||0))
+    const nodes=d.nodes.map(n=>{
+      const c=n.cold||{},s=n.storage||{}
+      const pct=c.quota?Math.min(100,100*n.bytes/c.quota):0
+      return `<div class="xlDisk">
+        <div class="ctHead"><b>${h(siteName(d,n.id))}</b>${!n.up?badge('上次读数','warn'):c.error?badge('归档异常','bad'):pct>=75?badge('容量预警','warn'):badge('正常','ok')}</div>
+        <div class="ctNums"><span>数据库 · 使用 / 分配</span><b>${size(s.used)} / ${size(s.allocated)}</b></div>
+        <div class="ctNums"><span>当前记录 / 订单</span><b>${h(s.rows||0)} / ${h(s.orders||0)}</b></div>
+        <div class="ctNums"><span>etcd · 分配 / 配额</span><b>${size(n.bytes)} / ${size(c.quota)}</b></div>
+        <div class="xlSpace"><i style="width:${pct.toFixed(2)}%"></i></div>
+        <div class="ctNums"><span>etcd 在用</span><b>${size(n.inUse)}</b></div>
+        <div class="ctNums"><span>冷日志 / 恢复副本</span><b>${size(c.archives)} / ${size(c.snapshots)}</b></div>
+        <div class="ctNums"><span>本地基线 / 最近恢复</span><b>${c.latest?'#'+h(c.latest):'—'} / ${c.restored?'#'+h(c.restored):'—'}</b></div>
+        ${c.error?'<div class="xlFault">'+h(c.error)+'</div>':''}
+      </div>`
+    }).join('')
+    return `<section class="moPanel shardPanel xlArchive">
+      <div class="ctHead"><b>数据库容量与日志归档</b>${badge(f.rowStore?'行级存储':'等待迁移',f.rowStore?'ok':'warn')}</div>
+      <div class="shardNote">未清理增量 ${size(hot)}　累计清理 ${size(a.bytes)}　归档 ${h(a.count||0)} 次　清理至 ${seq?'#'+h(seq):'—'}</div>
+      <div class="xlDisks">${nodes}</div>
+      <div class="shardNote">每 24 个版本、累计 8 MiB 或空闲 5 分钟生成恢复基线。两地校验一致后清理对应热日志，已分配空间可复用。增量按压缩载荷统计。</div>
+      <details class="xlHistory" ${view.querySelector('.xlHistory')&&!view.querySelector('.xlHistory').open?'':'open'}><summary>归档记录 · 最近 24 次</summary>
+      ${rows.length?rows.map(r=>`<div class="xlEvent"><span>${time(r.at)}</span><b>#${h(r.from)} – #${h(r.seq)}</b><span>${size(r.bytes)}</span><span>${r.sites.map(k=>h(siteName(d,k))).join('、')} 已核验</span><strong>${seq>=r.seq?'已清理':'清理中'}</strong></div>`).join(''):'<div class="shardNote">暂无记录。未核验的日志会保留在集群中。</div>'}</details></section>`
   }
   function writerStats(n,d){
     const w=n.writes||{},p=n.performance
@@ -156,7 +182,7 @@ export function mountMesh({esc:h,table,vm=false,regional=false}){
         <div class="haBottom"><span>${regional?'接入机房本地执行，两地确认后生效。只读含未改账的拒绝请求，提交按账本版本计。':'每笔写入至少由两台确认。切换期间请先核对原订单，避免重复付款。'}</span><div>更新于　${time(d.now)}</div></div>
       </section>
       ${regional?regions(d):gateways(d.gateway)}
-      ${regional?replication(d):''}
+      ${regional?replication(d)+storagePanel(d):''}
       <div class="ctGrid">${d.nodes.map(x=>node(x,d)).join('')}</div>
       <section class="moPanel meshEvents"><div class="moTabs"><div>
         ${regional?`<button type="button" class="${tab==='race'?'moSelected':'link'}" data-mesh-tab="race">冲突处理记录</button>`:''}

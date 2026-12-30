@@ -26,7 +26,7 @@ export function partnerAlerts(db,day){
 let ui={}
 export function mountPartners({db,book,from,to,panel,drawer,commit,esc:h,fen,money,table,no,csv,icon,warn,settlementFields,bindTerms,go}){
   const root=document.querySelector('#view'),actions=document.querySelector('#partnerActions')
-  const {rows,prev,day,unassigned}=storeReport(db,from,to)
+  const {rows,prev,day,unassigned}=db.storeReport||storeReport(db,from,to)
   if(ui.book!==book)ui={book,tab:'rank',sort:'profit',grade:'',pair:[],reverse:false}
   const find=id=>rows.find(x=>x.id===+id)
   const fmt=v=>money(v,true)
@@ -133,7 +133,7 @@ export function mountPartners({db,book,from,to,panel,drawer,commit,esc:h,fen,mon
       <h3>当前结算</h3><p>${policyText(r.currentPolicy)}</p>
       <p>抵扣后待付 ${fmt(a.netDue)} · 待扣回 ${fmt(a.credit)} · 到期应付 ${fmt(a.urgent)}　${button('payout','门店结算')}</p>
       ${table(['指标','本期','上期','变化'],Object.entries(all).map(([k,t])=>`<tr><td>${t}</td><td>${value(k,s)}</td><td>${val(k,r.before?.[k])}</td><td>${delta(k,s[k],r.before?.[k])}</td></tr>`))}
-      <h3>收款订单 · ${s.orders} 单</h3>
+      <h3>收款订单 · ${s.orders} 单${s.details.length<s.orders?"（预览 "+s.details.length+" 单，完整明细见订单页）":""}</h3>
       ${table(['订单','交付日','状态','提货','售后'],s.details.map(({o,after,eligible,picked})=>`<tr><td><button type="button" data-act="detail" class="link" data-id="${o.id}">${no(o)}</button></td><td>${o.date}</td><td>${stages[o.status]}</td><td>${picked?'已提':eligible?'未提':'—'}</td><td>${after?'有':'—'}</td></tr>`))}
     </div>`,null,'','',true)
     drawer.querySelector('.ptPanel').onclick=click

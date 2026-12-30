@@ -5,7 +5,7 @@ import {total,dateStr} from './domain.js'
 const daysBetween=(start,end)=>(Date.parse(end)-Date.parse(start))/86400000
 
 // 客户指标始终取全账本，按交付日截至今天。未来的已付预订在详情中单列。
-export function profiles(db,today=dateStr()){
+export function profiles(db,today=dateStr(),retain=true,consume){
   const rows=db.customers.map(c=>({...c,orders:[],count:0,net:0,booked:0,
     items:{},chickenTimes:0,chicken:0,duckTimes:0,duck:0,days:new Set(),
     due:Boolean(c.next&&c.next<=today&&!c.quiet)}))
@@ -13,8 +13,9 @@ export function profiles(db,today=dateStr()){
   for(const o of db.orders){
     const r=byId.get(o.customerId)
     if(!r)throw Error('客户档案与订单不匹配')
-    r.orders.push(o)
+    if(retain)r.orders.push(o)
     const t=total(o)
+    consume?.(o,t)
     if(!t.active)continue
     if(o.date>today){r.booked++;continue}
     r.net+=t.net;r.count++
