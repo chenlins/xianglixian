@@ -200,15 +200,20 @@ export function verifyDisk(path,digest){
     const sum=createHash('sha256')
     for(const [name,t] of scan(db)){
       if(name==='xl_records'){
-        // The historical root sorts decimal row identifiers lexicographically.
-        // Sort keys only; the documents stay in their source pages.
-        const list=db.prepare('SELECT _rowid_ AS id FROM xl_records ORDER BY CAST(_rowid_ AS TEXT)')
-        list.setReadBigInts(true)
+        // Read large payloads once in physical row order. Keep just the
+        // decimal keys and their digests in a file-backed temporary index,
+        // bounded independently of the number of historical orders.
+        db.exec('PRAGMA temp.cache_size=-4096; CREATE TEMP TABLE xl_verify_keys(k TEXT PRIMARY KEY COLLATE BINARY, sig TEXT NOT NULL) WITHOUT ROWID')
+        const put=db.prepare('INSERT INTO temp.xl_verify_keys VALUES(?,?)')
+        for(const row of t.rows())put.run(t.key(row),signature(row))
         let started=false
-        for(const {id} of list.iterate()){
+        const keys=db.prepare('SELECT k,sig FROM temp.xl_verify_keys ORDER BY k')
+        keys.setReturnArrays(true)
+        for(const [k,sig] of keys.iterate()){
           if(!started){sum.update(name+'\n');started=true}
-          sum.update(id+':'+signature(t.get(String(id)))+'\n')
+          sum.update(k+':'+sig+'\n')
         }
+        db.exec('DROP TABLE temp.xl_verify_keys')
       }else{
         sum.update(name+'\n')
         const rows=new Map()

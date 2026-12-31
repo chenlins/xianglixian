@@ -1,0 +1,196 @@
+{
+  "services": {
+    "xlxa": {
+      "image": "xlx-region-node:7.5",
+      "init": true,
+      "environment": {
+        "XLX_MEMBER": "a",
+        "XLX_MESH_KEY": "${XLX_LAB_TOKEN:?isolated}",
+        "XLX_HOST_MODE": "1",
+        "XLX_REGION": "1",
+        "XLX_COMPARE_TEST": "4",
+        "XLX_HOST_IP": "10.219.11.11",
+        "XLX_ENGINE_ID": "${XLX_LAB_ENGINE:?required}",
+        "XLX_ENGINE_VERSION": "${XLX_LAB_VERSION:?required}",
+        "XLX_MESH_PUBLIC": "39186",
+        "XLX_GUARD_DRILL": "0",
+        "XLX_75_ISOLATED": "1"
+      },
+      "networks": {
+        "sample": {
+          "ipv4_address": "10.219.11.11"
+        }
+      },
+      "volumes": [
+        "a_data:/state",
+        "../../src/mesh-node.mjs:/app/src/mesh-node.mjs:ro",
+        "../../src/mesh-consensus.mjs:/app/src/mesh-consensus.mjs:ro",
+        "../../src/mesh-feed.mjs:/app/src/mesh-feed.mjs:ro"
+      ],
+      "ports": [
+        "127.0.0.1:39186:29186",
+        "127.0.0.1:39187:29187",
+        "127.0.0.1:39188:29188",
+        "127.0.0.1:39189:29189",
+        "127.0.0.1:39190:29190"
+      ]
+    },
+    "gatea": {
+      "image": "xlx-region-gateway:7.5",
+      "init": true,
+      "cap_drop": [
+        "ALL"
+      ],
+      "network_mode": "service:xlxa",
+      "environment": {
+        "XLX_GATEWAY": "g1",
+        "XLX_MESH_KEY": "${XLX_LAB_TOKEN:?isolated}",
+        "XLX_REGION": "1"
+      },
+      "volumes": [
+        "../../src/region-gateway.mjs:/app/region-gateway.mjs:ro"
+      ]
+    },
+    "xlxb": {
+      "image": "xlx-region-node:7.5",
+      "init": true,
+      "environment": {
+        "XLX_MEMBER": "b",
+        "XLX_MESH_KEY": "${XLX_LAB_TOKEN:?isolated}",
+        "XLX_HOST_MODE": "1",
+        "XLX_REGION": "1",
+        "XLX_COMPARE_TEST": "4",
+        "XLX_HOST_IP": "10.219.12.11",
+        "XLX_ENGINE_ID": "${XLX_LAB_ENGINE:?required}",
+        "XLX_ENGINE_VERSION": "${XLX_LAB_VERSION:?required}",
+        "XLX_MESH_PUBLIC": "39286",
+        "XLX_GUARD_DRILL": "0",
+        "XLX_75_ISOLATED": "1",
+        "NODE_OPTIONS": "--import=/app/delay.mjs"
+      },
+      "networks": {
+        "sample": {
+          "ipv4_address": "10.219.12.11"
+        }
+      },
+      "volumes": [
+        "b_data:/state",
+        "./delay.mjs:/app/delay.mjs:ro",
+        "../../src/mesh-node.mjs:/app/src/mesh-node.mjs:ro",
+        "../../src/mesh-consensus.mjs:/app/src/mesh-consensus.mjs:ro",
+        "../../src/mesh-feed.mjs:/app/src/mesh-feed.mjs:ro"
+      ],
+      "ports": [
+        "127.0.0.1:39286:29186",
+        "127.0.0.1:39287:29187",
+        "127.0.0.1:39288:29188",
+        "127.0.0.1:39289:29189",
+        "127.0.0.1:39290:29190"
+      ]
+    },
+    "gateb": {
+      "image": "xlx-region-gateway:7.5",
+      "init": true,
+      "cap_drop": [
+        "ALL"
+      ],
+      "network_mode": "service:xlxb",
+      "environment": {
+        "XLX_GATEWAY": "g2",
+        "XLX_MESH_KEY": "${XLX_LAB_TOKEN:?isolated}",
+        "XLX_REGION": "1"
+      },
+      "volumes": [
+        "../../src/region-gateway.mjs:/app/region-gateway.mjs:ro"
+      ]
+    },
+    "xlxc": {
+      "image": "xlx-region-node:7.5",
+      "init": true,
+      "environment": {
+        "XLX_MEMBER": "c",
+        "XLX_MESH_KEY": "${XLX_LAB_TOKEN:?isolated}",
+        "XLX_HOST_MODE": "1",
+        "XLX_REGION": "1",
+        "XLX_COMPARE_TEST": "4",
+        "XLX_HOST_IP": "10.219.13.11",
+        "XLX_ENGINE_ID": "${XLX_LAB_ENGINE:?required}",
+        "XLX_ENGINE_VERSION": "${XLX_LAB_VERSION:?required}",
+        "XLX_MESH_PUBLIC": "39386",
+        "XLX_GUARD_DRILL": "0",
+        "XLX_75_ISOLATED": "1"
+      },
+      "networks": {
+        "sample": {
+          "ipv4_address": "10.219.13.11"
+        }
+      },
+      "volumes": [
+        "c_data:/state",
+        "../../src/mesh-node.mjs:/app/src/mesh-node.mjs:ro",
+        "../../src/mesh-consensus.mjs:/app/src/mesh-consensus.mjs:ro",
+        "../../src/mesh-feed.mjs:/app/src/mesh-feed.mjs:ro"
+      ],
+      "ports": [
+        "127.0.0.1:39386:29186",
+        "127.0.0.1:39387:29187",
+        "127.0.0.1:39388:29188",
+        "127.0.0.1:39389:29189",
+        "127.0.0.1:39390:29190"
+      ]
+    },
+    "gatec": {
+      "image": "xlx-region-gateway:7.5",
+      "init": true,
+      "cap_drop": [
+        "ALL"
+      ],
+      "network_mode": "service:xlxc",
+      "environment": {
+        "XLX_GATEWAY": "g3",
+        "XLX_MESH_KEY": "${XLX_LAB_TOKEN:?isolated}",
+        "XLX_REGION": "1"
+      },
+      "volumes": [
+        "../../src/region-gateway.mjs:/app/region-gateway.mjs:ro"
+      ]
+    },
+    "client": {
+      "image": "xlx-region-node:7.5",
+      "init": true,
+      "networks": [
+        "sample"
+      ],
+      "ports": [
+        "127.0.0.1:39486:29186",
+        "127.0.0.1:39487:29187",
+        "127.0.0.1:39488:29188",
+        "127.0.0.1:39489:29189"
+      ],
+      "volumes": [
+        "./client.mjs:/app/client.mjs:ro",
+        "./balance.mjs:/app/balance.mjs:ro"
+      ],
+      "command": [
+        "node",
+        "client.mjs"
+      ]
+    }
+  },
+  "volumes": {
+    "a_data": {},
+    "b_data": {},
+    "c_data": {}
+  },
+  "networks": {
+    "sample": {
+      "ipam": {
+        "config": [
+          {
+            "subnet": "10.219.0.0/16"
+          }
+        ]
+      }
+    }
+  }
+}

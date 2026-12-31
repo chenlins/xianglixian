@@ -1,0 +1,745 @@
+{
+  "at": "2026-12-30T10:33:20.569Z",
+  "note": "运行中观察与之前完成的并发短测，仅供排查。",
+  "items": [
+    {
+      "id": "xlx-million73-final-a930dc16",
+      "clock": {
+        "since": "2026-12-30T08:59:14.833Z",
+        "phase": "持续读写中",
+        "at": "2026-12-30T10:32:58.569Z",
+        "elapsed": 5623,
+        "minutes": 1440,
+        "reads": 5934,
+        "orders": 168,
+        "checked": 168,
+        "failures": 124,
+        "unknown": 2
+      },
+      "burst": null,
+      "checked": {
+        "at": "2026-12-30T10:32:58.033Z",
+        "seq": 210,
+        "hash": "9826d5585841",
+        "totals": [
+          1000168,
+          1000168,
+          1000168
+        ],
+        "equal": true
+      },
+      "errors": {
+        "c points 503": 122,
+        "b submit 503": 2
+      },
+      "events": {
+        "xlxa 写入保护": 1,
+        "xlxa apply request took too long": 192,
+        "gatea no upstreams available": 19,
+        "xlxb 写入保护": 1,
+        "xlxb connection refused": 2,
+        "xlxb apply request took too long": 188,
+        "gateb no upstreams available": 20,
+        "xlxc 写入保护": 10,
+        "xlxc 取得任期": 1,
+        "xlxc leader failed to send out heartbeat": 158,
+        "xlxc apply request took too long": 170,
+        "gatec no upstreams available": 229,
+        "xlxa slow fdatasync": 7,
+        "xlxb slow fdatasync": 7,
+        "xlxc slow fdatasync": 10,
+        "xlxc 本机正在追平": 8
+      },
+      "incidents": {
+        "http": [
+          {
+            "name": "c points 503",
+            "count": 122,
+            "empty": 102,
+            "over12s": 0,
+            "over29s": 0,
+            "maxMs": 3826,
+            "first": "2026-12-30T09:18:24.961Z",
+            "last": "2026-12-30T10:19:55.290Z"
+          },
+          {
+            "name": "b submit 503",
+            "count": 2,
+            "empty": 0,
+            "over12s": 2,
+            "over29s": 0,
+            "maxMs": 15303,
+            "first": "2026-12-30T10:00:31.745Z",
+            "last": "2026-12-30T10:14:42.674Z"
+          }
+        ],
+        "gaps": 0,
+        "windows": [
+          {
+            "zone": "c",
+            "from": "2026-12-30T10:01:13.349Z",
+            "to": "2026-12-30T10:02:58.499Z",
+            "observed": "观测恢复",
+            "seconds": 105.2,
+            "offlineSamples": 21,
+            "withdrawnSamples": 0,
+            "maxLag": 0,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T09:18:28.842Z",
+            "to": "2026-12-30T09:19:34.169Z",
+            "observed": "观测恢复",
+            "seconds": 65.3,
+            "offlineSamples": 13,
+            "withdrawnSamples": 0,
+            "maxLag": 0,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T09:43:39.360Z",
+            "to": "2026-12-30T09:44:34.216Z",
+            "observed": "观测恢复",
+            "seconds": 54.9,
+            "offlineSamples": 11,
+            "withdrawnSamples": 0,
+            "maxLag": 0,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T10:12:30.362Z",
+            "to": "2026-12-30T10:13:20.456Z",
+            "observed": "观测恢复",
+            "seconds": 50.1,
+            "offlineSamples": 10,
+            "withdrawnSamples": 0,
+            "maxLag": 0,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T09:40:59.134Z",
+            "to": "2026-12-30T09:41:48.968Z",
+            "observed": "观测恢复",
+            "seconds": 49.8,
+            "offlineSamples": 10,
+            "withdrawnSamples": 0,
+            "maxLag": 0,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T10:24:40.962Z",
+            "to": "2026-12-30T10:25:25.774Z",
+            "observed": "观测恢复",
+            "seconds": 44.8,
+            "offlineSamples": 9,
+            "withdrawnSamples": 0,
+            "maxLag": 0,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T10:08:49.812Z",
+            "to": "2026-12-30T10:09:29.664Z",
+            "observed": "观测恢复",
+            "seconds": 39.9,
+            "offlineSamples": 8,
+            "withdrawnSamples": 0,
+            "maxLag": 0,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T10:17:21.005Z",
+            "to": "2026-12-30T10:18:00.793Z",
+            "observed": "观测恢复",
+            "seconds": 39.8,
+            "offlineSamples": 8,
+            "withdrawnSamples": 0,
+            "maxLag": 0,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T09:35:23.062Z",
+            "to": "2026-12-30T09:35:57.864Z",
+            "observed": "观测恢复",
+            "seconds": 34.8,
+            "offlineSamples": 7,
+            "withdrawnSamples": 0,
+            "maxLag": 0,
+            "peakPending": 1
+          },
+          {
+            "zone": "a",
+            "from": "2026-12-30T08:59:19.919Z",
+            "to": "2026-12-30T08:59:24.920Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 1
+          },
+          {
+            "zone": "b",
+            "from": "2026-12-30T08:59:19.919Z",
+            "to": "2026-12-30T08:59:24.920Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T08:59:19.919Z",
+            "to": "2026-12-30T08:59:24.920Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T09:16:18.039Z",
+            "to": "2026-12-30T09:16:23.085Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 1,
+            "withdrawnSamples": 0,
+            "maxLag": 0,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T09:33:07.651Z",
+            "to": "2026-12-30T09:33:12.660Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 2
+          },
+          {
+            "zone": "a",
+            "from": "2026-12-30T09:58:17.852Z",
+            "to": "2026-12-30T09:58:22.857Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 1
+          },
+          {
+            "zone": "b",
+            "from": "2026-12-30T09:58:17.852Z",
+            "to": "2026-12-30T09:58:22.857Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T09:58:17.852Z",
+            "to": "2026-12-30T09:58:22.857Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T10:15:10.569Z",
+            "to": "2026-12-30T10:15:15.573Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 1,
+            "withdrawnSamples": 0,
+            "maxLag": 0,
+            "peakPending": 1
+          },
+          {
+            "zone": "b",
+            "from": "2026-12-30T10:26:35.883Z",
+            "to": "2026-12-30T10:26:40.890Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T10:26:35.883Z",
+            "to": "2026-12-30T10:26:40.890Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 1
+          }
+        ],
+        "note": "UTC 时间。仅展示最长 30 段失联、摘流或落后，忽略少于 10 秒且只落后 1 版的瞬时变化。采样中断不判为恢复。旧记录未记录接单状态时只看心跳和同步。窗口与错误时间相近不能单独证明因果。"
+      },
+      "cuts": {
+        "note": "按请求开始至结束与相邻两次采样间的快照切换窗口是否相交计数。采样间隔超过 15 秒不归因。仅表示同时发生。相同总量须另配合逐笔核账。",
+        "gaps": 0,
+        "samples": 1133,
+        "errors": {
+          "503": 124
+        },
+        "groups": {
+          "a/points": {
+            "overlap": {
+              "success": 17,
+              "errors": {}
+            },
+            "other": {
+              "success": 1969,
+              "errors": {}
+            }
+          },
+          "b/points": {
+            "overlap": {
+              "success": 16,
+              "errors": {}
+            },
+            "other": {
+              "success": 1970,
+              "errors": {}
+            }
+          },
+          "c/points": {
+            "overlap": {
+              "success": 18,
+              "errors": {}
+            },
+            "other": {
+              "success": 1968,
+              "errors": {
+                "503": 122
+              }
+            }
+          },
+          "a/submit": {
+            "overlap": {
+              "success": 11,
+              "errors": {}
+            },
+            "other": {
+              "success": 87,
+              "errors": {}
+            }
+          },
+          "b/submit": {
+            "overlap": {
+              "success": 3,
+              "errors": {
+                "503": 2
+              }
+            },
+            "other": {
+              "success": 53,
+              "errors": {}
+            }
+          },
+          "c/submit": {
+            "overlap": {
+              "success": 5,
+              "errors": {}
+            },
+            "other": {
+              "success": 51,
+              "errors": {}
+            }
+          }
+        },
+        "cuts": [
+          {
+            "cut": 24,
+            "start": 1798621637224,
+            "end": 1798621642237,
+            "from": "2026-12-30T09:07:17.224Z",
+            "to": "2026-12-30T09:07:22.237Z",
+            "success": 10,
+            "errors": {}
+          },
+          {
+            "cut": 48,
+            "start": 1798622188061,
+            "end": 1798622193159,
+            "from": "2026-12-30T09:16:28.061Z",
+            "to": "2026-12-30T09:16:33.159Z",
+            "success": 6,
+            "errors": {}
+          },
+          {
+            "cut": 72,
+            "start": 1798622871897,
+            "end": 1798622877246,
+            "from": "2026-12-30T09:27:51.897Z",
+            "to": "2026-12-30T09:27:57.246Z",
+            "success": 2,
+            "errors": {}
+          },
+          {
+            "cut": 96,
+            "start": 1798623478680,
+            "end": 1798623483996,
+            "from": "2026-12-30T09:37:58.680Z",
+            "to": "2026-12-30T09:38:03.996Z",
+            "success": 17,
+            "errors": {}
+          },
+          {
+            "cut": 120,
+            "start": 1798624202087,
+            "end": 1798624207593,
+            "from": "2026-12-30T09:50:02.087Z",
+            "to": "2026-12-30T09:50:07.593Z",
+            "success": 10,
+            "errors": {}
+          },
+          {
+            "cut": 144,
+            "start": 1798624813008,
+            "end": 1798624818039,
+            "from": "2026-12-30T10:00:13.008Z",
+            "to": "2026-12-30T10:00:18.039Z",
+            "success": 9,
+            "errors": {
+              "503": 1
+            }
+          },
+          {
+            "cut": 168,
+            "start": 1798625665572,
+            "end": 1798625670507,
+            "from": "2026-12-30T10:14:25.572Z",
+            "to": "2026-12-30T10:14:30.507Z",
+            "success": 9,
+            "errors": {
+              "503": 1
+            }
+          },
+          {
+            "cut": 192,
+            "start": 1798626260671,
+            "end": 1798626265751,
+            "from": "2026-12-30T10:24:20.671Z",
+            "to": "2026-12-30T10:24:25.751Z",
+            "success": 7,
+            "errors": {}
+          }
+        ],
+        "submitExamples": [
+          {
+            "at": "2026-12-30T10:00:31.745Z",
+            "ms": 14859,
+            "zone": "b",
+            "code": 503,
+            "cut": 144,
+            "nextEqual": {
+              "at": "2026-12-30T10:03:04.734Z",
+              "seq": 148,
+              "ordersEach": 1000116
+            }
+          },
+          {
+            "at": "2026-12-30T10:14:42.674Z",
+            "ms": 15303,
+            "zone": "b",
+            "code": 503,
+            "cut": 168,
+            "nextEqual": {
+              "at": "2026-12-30T10:14:49.518Z",
+              "seq": 171,
+              "ordersEach": 1000136
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "xlx-probe74-final-bf3e3ec0",
+      "clock": null,
+      "burst": {
+        "first": 363,
+        "found": 3,
+        "replay": 30,
+        "actual": 396,
+        "duplicate": 0,
+        "lost": 0,
+        "unresolved": 0
+      },
+      "checked": {
+        "at": "2026-12-30T08:56:38.978Z",
+        "seq": 95,
+        "hash": "e95afd33ab23",
+        "totals": [
+          1000396,
+          1000396,
+          1000396
+        ],
+        "equal": true
+      },
+      "errors": {
+        "b submit 503": 8,
+        "a submit 504": 12,
+        "a submit 503": 12,
+        "a submit 502": 1
+      },
+      "events": {},
+      "incidents": {
+        "http": [
+          {
+            "name": "b submit 503",
+            "count": 8,
+            "empty": 0,
+            "over12s": 8,
+            "over29s": 0,
+            "maxMs": 14022,
+            "first": "2026-12-30T08:47:54.004Z",
+            "last": "2026-12-30T08:48:07.502Z"
+          },
+          {
+            "name": "a submit 504",
+            "count": 12,
+            "empty": 12,
+            "over12s": 12,
+            "over29s": 12,
+            "maxMs": 30050,
+            "first": "2026-12-30T08:48:10.680Z",
+            "last": "2026-12-30T08:48:44.478Z"
+          },
+          {
+            "name": "a submit 503",
+            "count": 12,
+            "empty": 11,
+            "over12s": 0,
+            "over29s": 0,
+            "maxMs": 5577,
+            "first": "2026-12-30T08:48:10.690Z",
+            "last": "2026-12-30T08:48:27.160Z"
+          },
+          {
+            "name": "a submit 502",
+            "count": 1,
+            "empty": 1,
+            "over12s": 0,
+            "over29s": 0,
+            "maxMs": 6809,
+            "first": "2026-12-30T08:48:22.132Z",
+            "last": "2026-12-30T08:48:22.132Z"
+          }
+        ],
+        "gaps": 1,
+        "windows": [
+          {
+            "zone": "a",
+            "from": "2026-12-30T08:47:59.134Z",
+            "to": "2026-12-30T08:56:25.116Z",
+            "observed": "观测恢复",
+            "seconds": 506,
+            "offlineSamples": 87,
+            "withdrawnSamples": 0,
+            "maxLag": 25,
+            "peakPending": 3
+          },
+          {
+            "zone": "b",
+            "from": "2026-12-30T08:48:09.179Z",
+            "to": "2026-12-30T08:48:19.445Z",
+            "observed": "观测恢复",
+            "seconds": 10.3,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 2
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T08:47:29.100Z",
+            "to": "2026-12-30T08:47:39.103Z",
+            "observed": "观测恢复",
+            "seconds": 10,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 1,
+            "peakPending": 2
+          },
+          {
+            "zone": "b",
+            "from": "2026-12-30T08:56:20.112Z",
+            "to": "2026-12-30T08:56:30.125Z",
+            "observed": "观测恢复",
+            "seconds": 10,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 2
+          },
+          {
+            "zone": "b",
+            "from": "2026-12-30T08:56:35.140Z",
+            "to": "2026-12-30T08:56:40.139Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 2
+          }
+        ],
+        "note": "UTC 时间。仅展示最长 30 段失联、摘流或落后，忽略少于 10 秒且只落后 1 版的瞬时变化。采样中断不判为恢复。旧记录未记录接单状态时只看心跳和同步。窗口与错误时间相近不能单独证明因果。"
+      },
+      "cuts": {
+        "note": "按请求开始至结束与相邻两次采样间的快照切换窗口是否相交计数。采样间隔超过 15 秒不归因。仅表示同时发生。相同总量须另配合逐笔核账。",
+        "gaps": 1,
+        "samples": 121,
+        "errors": {
+          "502": 1,
+          "503": 20,
+          "504": 12
+        },
+        "groups": {
+          "b/submit": {
+            "overlap": {
+              "success": 0,
+              "errors": {
+                "503": 4
+              }
+            },
+            "other": {
+              "success": 0,
+              "errors": {
+                "503": 4
+              }
+            }
+          },
+          "a/submit": {
+            "overlap": {
+              "success": 0,
+              "errors": {
+                "504": 2
+              }
+            },
+            "other": {
+              "success": 0,
+              "errors": {
+                "502": 1,
+                "503": 12,
+                "504": 10
+              }
+            }
+          }
+        },
+        "cuts": [
+          {
+            "cut": 24,
+            "start": 1798620459103,
+            "end": 1798620464397,
+            "from": "2026-12-30T08:47:39.103Z",
+            "to": "2026-12-30T08:47:44.397Z",
+            "success": 0,
+            "errors": {
+              "503": 4,
+              "504": 2
+            }
+          }
+        ],
+        "submitExamples": [
+          {
+            "at": "2026-12-30T08:47:54.004Z",
+            "ms": 13374,
+            "zone": "b",
+            "code": 503,
+            "cut": 24,
+            "nextEqual": {
+              "at": "2026-12-30T08:56:31.773Z",
+              "seq": 77,
+              "ordersEach": 1000366
+            }
+          },
+          {
+            "at": "2026-12-30T08:47:54.007Z",
+            "ms": 13368,
+            "zone": "b",
+            "code": 503,
+            "cut": 24,
+            "nextEqual": {
+              "at": "2026-12-30T08:56:31.773Z",
+              "seq": 77,
+              "ordersEach": 1000366
+            }
+          },
+          {
+            "at": "2026-12-30T08:47:54.010Z",
+            "ms": 14015,
+            "zone": "b",
+            "code": 503,
+            "cut": 24,
+            "nextEqual": {
+              "at": "2026-12-30T08:56:31.773Z",
+              "seq": 77,
+              "ordersEach": 1000366
+            }
+          },
+          {
+            "at": "2026-12-30T08:47:54.013Z",
+            "ms": 14022,
+            "zone": "b",
+            "code": 503,
+            "cut": 24,
+            "nextEqual": {
+              "at": "2026-12-30T08:56:31.773Z",
+              "seq": 77,
+              "ordersEach": 1000366
+            }
+          },
+          {
+            "at": "2026-12-30T08:48:10.680Z",
+            "ms": 30043,
+            "zone": "a",
+            "code": 504,
+            "cut": 24,
+            "nextEqual": {
+              "at": "2026-12-30T08:56:31.773Z",
+              "seq": 77,
+              "ordersEach": 1000366
+            }
+          },
+          {
+            "at": "2026-12-30T08:48:10.682Z",
+            "ms": 30042,
+            "zone": "a",
+            "code": 504,
+            "cut": 24,
+            "nextEqual": {
+              "at": "2026-12-30T08:56:31.773Z",
+              "seq": 77,
+              "ordersEach": 1000366
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

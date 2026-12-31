@@ -79,10 +79,24 @@ export function mountMesh({esc:h,table,vm=false,regional=false}){
       <div class="haMeter"><span style="width:${percent}%"></span></div>
       <div class="ctNums"><span>最近心跳</span><b>${time(n.at)}</b></div>
       <div class="ctNums"><span>SQLite 摘要</span><code>${h(n.hash||'—')}</code></div>
-      ${regional?writerStats(n,d):''}
+      ${regional?writerStats(n,d)+guardStatus(n,d):''}
       ${m?hostDetails(m,live):''}
-      <div class="ctFoot"><span>${live?'监督进程 · 业务服务在线':'监督进程失联'}</span><span>${live?'Raft #'+h(n.index||0):'—'}</span></div>
+      <div class="ctFoot"><span>${live?(regional&&!n.serving?'监督进程在线 · 暂停接单':'监督进程 · 业务服务在线'):'监督进程失联'}</span><span>${live?'Raft #'+h(n.index||0):'—'}</span></div>
     </section>`
+  }
+  function guardStatus(n,d){
+    if(!n.guard)return ''
+    const channel=d.regions?.rows.find(x=>x.id===n.id)?.gateway
+    const g=d.gateway?.rows.find(x=>x.id===channel)
+    const last=g?.lastRoute
+    const state=!n.up?'等待心跳':n.serving?'接单中':'暂停接单'
+    const tail=n.guard.lagMs?' · 落后 '+Math.ceil(n.guard.lagMs/1000)+' 秒':''
+    return `<div class="ctNums"><span>自动保护 · 核验 ${h(n.guard.checks)}/2</span><b>${state}${tail}</b></div>
+      <div class="ctNums"><span>网关转交 · 本次启动</span><b>${h(g?.rerouted||0)} 次</b></div>
+      ${last?`<div class="ctNums"><span>最近转交至 ${h(siteName(d,last.to))}</span><b>${time(last.at)}</b></div>`:''}
+      ${(n.guard.events||[]).slice(0,4).map(e=>`<div class="ctNums" title="${h(e.reason)}">
+        <span>${time(e.at)}</span><b>${h(e.kind)} ${e.seq?'#'+h(e.seq):''}</b></div>
+        ${e.kind==='核账通过'?'':`<small>${h(e.reason)}</small>`}`).join('')}`
   }
   function hostDetails(m,up){
     const details=[['节点 IP',m.ip],['Docker 引擎',m.version+' · '+m.engine],['系统启动标识',m.boot],['内核',m.kernel],['数据盘可用',up?m.free+' MiB':'—']]
@@ -161,7 +175,7 @@ export function mountMesh({esc:h,table,vm=false,regional=false}){
       return
     }
     const n=d.nodes.filter(x=>x.up).length,matched=d.nodes.filter(x=>x.matched).length
-    const active=d.active&&n>=2&&(!regional||d.regions.confirmed>=2&&d.regions.traffic?.rows.some(x=>x.ready)),ok=active&&matched===3&&(!regional||d.regions.traffic.rows.every(x=>x.ready))
+    const active=d.active&&n>=2&&(!regional||d.regions.confirmed>=2&&d.regions.traffic?.rows.some(x=>x.ready)),ok=active&&matched===3&&(!regional||d.regions.traffic.rows.every(x=>x.ready)&&d.nodes.every(x=>x.serving))
     const showGate=tab==='gateway'&&!!d.gateway
     const history=regional&&tab==='race'?(d.races||[]):showGate?(regional?(d.regions.traffic?.events||[]):d.gateway.events):d.events
     const pages=Math.ceil(history.length/6)
@@ -179,7 +193,7 @@ export function mountMesh({esc:h,table,vm=false,regional=false}){
           <div><span>账本订单</span><strong>${h(d.orders)} 单</strong></div>
           <div><span>${regional?'最近增量':'压缩快照'}</span><strong>${size(regional?d.feed?.recent:d.bytes)}</strong></div>
         </div>
-        <div class="haBottom"><span>${regional?'接入机房本地执行，两地确认后生效。只读含未改账的拒绝请求，提交按账本版本计。':'每笔写入至少由两台确认。切换期间请先核对原订单，避免重复付款。'}</span><div>更新于　${time(d.now)}</div></div>
+        <div class="haBottom"><span>${regional?'优先由本地处理，故障时转交健康机房，两地确认后生效。只读含未改账的拒绝请求，提交按账本版本计。':'每笔写入至少由两台确认。切换期间请先核对原订单，避免重复付款。'}</span><div>更新于　${time(d.now)}</div></div>
       </section>
       ${regional?regions(d):gateways(d.gateway)}
       ${regional?replication(d)+storagePanel(d):''}

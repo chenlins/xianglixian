@@ -50,9 +50,9 @@ export function createBalance(saved={}){
       started=true
     }
   }
-  function begin(kind,origin){
+  function begin(kind,origin,exclude){
     const key=kind+'-'+origin,prev=paths[key]
-    const x=choose(rows,origin,prev)
+    const x=choose(exclude?rows.filter(r=>r.id!==exclude):rows,origin,prev)
     if(!x)return
     if(ids.includes(origin)){
       if(prev&&prev!==x.id){

@@ -1,0 +1,625 @@
+{
+  "scope": "每站 180 笔起始订单，独立小样本预演。未纳入百万单和 24 小时测试。",
+  "appTests": 499,
+  "trials": [
+    {
+      "project": "xlx-guard75-4056d2b532",
+      "phase": "小样本预演通过",
+      "initial": 180,
+      "at": "2026-12-30T09:42:09.672Z",
+      "since": "2026-12-30T09:40:36.049Z",
+      "elapsed": 93,
+      "orders": 21,
+      "confirmed": 21,
+      "unknown": 0,
+      "requests": 73,
+      "reads": 47,
+      "checked": 21,
+      "firstConfirmed": 20,
+      "recoveredByQuery": 0,
+      "replayed": 1,
+      "duplicates": 3,
+      "failures": 2,
+      "redirected": 24,
+      "statuses": {
+        "503": 2
+      },
+      "faults": [
+        {
+          "mode": "freeze",
+          "z": "a",
+          "leader": "b",
+          "seq": 8,
+          "old": 16,
+          "begin": "2026-12-30T09:40:40.681Z",
+          "writes": 2,
+          "reads": 12,
+          "tookMs": 804,
+          "withdrawn": true,
+          "to": "c",
+          "healedMs": 18656,
+          "new": 93,
+          "seqAfter": 10,
+          "hash": "bbf3cdb5a84d11dd040b227ac26e302982a3b928e2de4b747199615b83fe9ea2",
+          "leaderAfter": "b",
+          "orders": 191,
+          "events": [
+            {
+              "at": 1798623655818,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 10
+            },
+            {
+              "at": 1798623650224,
+              "kind": "自动重启",
+              "reason": "监督进程无响应",
+              "seq": 9
+            },
+            {
+              "at": 1798623649509,
+              "kind": "等待双站核验",
+              "reason": "监督进程无响应"
+            },
+            {
+              "at": 1798623631412,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 2
+            }
+          ],
+          "passed": true
+        },
+        {
+          "mode": "lag",
+          "z": "b",
+          "leader": "b",
+          "seq": 10,
+          "old": 16,
+          "begin": "2026-12-30T09:41:02.118Z",
+          "writes": 2,
+          "reads": 14,
+          "tookMs": 7004,
+          "withdrawn": true,
+          "to": "a",
+          "healedMs": 21682,
+          "new": 106,
+          "seqAfter": 16,
+          "hash": "4da78dcade866c91ec70eae62280d4ec361b350ac08168a26426d1a52b56483e",
+          "leaderAfter": "c",
+          "orders": 196,
+          "events": [
+            {
+              "at": 1798623674315,
+              "kind": "自动重启",
+              "reason": "请求队列无进展",
+              "seq": 14
+            },
+            {
+              "at": 1798623673692,
+              "kind": "等待双站核验",
+              "reason": "请求队列无进展"
+            },
+            {
+              "at": 1798623666145,
+              "kind": "摘流",
+              "reason": "请求队列无进展",
+              "seq": 10
+            },
+            {
+              "at": 1798623630217,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 1
+            }
+          ],
+          "passed": true
+        },
+        {
+          "mode": "network",
+          "z": "c",
+          "leader": "c",
+          "seq": 16,
+          "old": 16,
+          "begin": "2026-12-30T09:41:28.634Z",
+          "writes": 2,
+          "reads": 21,
+          "withdrawn": true,
+          "tookMs": 6608,
+          "to": "a",
+          "healedMs": 36328,
+          "new": 128,
+          "seqAfter": 22,
+          "hash": "fdfacb80f3326acff11aa2bc082bfb52cb254524961e65e7a4c6ff5e84d45b13",
+          "leaderAfter": "b",
+          "orders": 201,
+          "events": [
+            {
+              "at": 1798623720849,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 21
+            },
+            {
+              "at": 1798623716103,
+              "kind": "自动重启",
+              "reason": "请求队列无进展",
+              "seq": 20
+            },
+            {
+              "at": 1798623701642,
+              "kind": "等待双站核验",
+              "reason": "请求队列无进展"
+            },
+            {
+              "at": 1798623693940,
+              "kind": "摘流",
+              "reason": "请求队列无进展",
+              "seq": 16
+            },
+            {
+              "at": 1798623631594,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 2
+            }
+          ],
+          "passed": true
+        }
+      ],
+      "p95Read": 804,
+      "p95Write": 787,
+      "seq": 22,
+      "hash": "fdfacb80f3326acff11aa2bc082bfb52cb254524961e65e7a4c6ff5e84d45b13"
+    },
+    {
+      "project": "xlx-guard75-a7ec9059d2",
+      "phase": "小样本预演通过",
+      "initial": 180,
+      "at": "2026-12-30T09:45:31.384Z",
+      "since": "2026-12-30T09:43:21.684Z",
+      "elapsed": 129,
+      "orders": 24,
+      "confirmed": 24,
+      "unknown": 0,
+      "requests": 95,
+      "reads": 65,
+      "checked": 24,
+      "firstConfirmed": 24,
+      "recoveredByQuery": 0,
+      "replayed": 0,
+      "duplicates": 3,
+      "failures": 3,
+      "redirected": 36,
+      "statuses": {
+        "502": 3
+      },
+      "faults": [
+        {
+          "mode": "network",
+          "z": "a",
+          "leader": "a",
+          "seq": 6,
+          "old": 16,
+          "begin": "2026-12-30T09:43:27.583Z",
+          "writes": 2,
+          "reads": 24,
+          "tookMs": 6283,
+          "withdrawn": true,
+          "to": "c",
+          "healedMs": 42383,
+          "new": 16,
+          "seqAfter": 12,
+          "hash": "b52b9ed2ca4f0bd501970049284a3755b36665998878d9ac2484b5959732eaac",
+          "leaderAfter": "c",
+          "orders": 194,
+          "events": [
+            {
+              "at": 1798623843163,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 12
+            },
+            {
+              "at": 1798623814034,
+              "kind": "摘流",
+              "reason": "多数派确认超时",
+              "seq": 6
+            },
+            {
+              "at": 1798623794955,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 1
+            }
+          ],
+          "passed": true
+        },
+        {
+          "mode": "network",
+          "z": "c",
+          "leader": "c",
+          "seq": 12,
+          "old": 16,
+          "begin": "2026-12-30T09:44:16.829Z",
+          "writes": 2,
+          "reads": 20,
+          "tookMs": 6115,
+          "withdrawn": true,
+          "to": "a",
+          "healedMs": 31940,
+          "new": 16,
+          "seqAfter": 17,
+          "hash": "3e96bfb6ecdbb00c4a1bfdb7c1c9f053dbcd6735ed14a4c867a15d02c142fc1a",
+          "leaderAfter": "b",
+          "orders": 199,
+          "events": [
+            {
+              "at": 1798623889387,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 17
+            },
+            {
+              "at": 1798623865820,
+              "kind": "摘流",
+              "reason": "多数派确认超时",
+              "seq": 12
+            },
+            {
+              "at": 1798623796475,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 2
+            }
+          ],
+          "passed": true
+        },
+        {
+          "mode": "network",
+          "z": "b",
+          "leader": "b",
+          "seq": 17,
+          "old": 16,
+          "begin": "2026-12-30T09:44:55.554Z",
+          "writes": 2,
+          "reads": 21,
+          "tookMs": 6104,
+          "withdrawn": true,
+          "to": "c",
+          "healedMs": 32192,
+          "new": 16,
+          "seqAfter": 23,
+          "hash": "de6db4194ea267b17ac2764354d1d10af16af5f30b46fcc49e224d676bd6a9d4",
+          "leaderAfter": "c",
+          "orders": 204,
+          "events": [
+            {
+              "at": 1798623924939,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 23
+            },
+            {
+              "at": 1798623901108,
+              "kind": "摘流",
+              "reason": "多数派确认超时",
+              "seq": 17
+            },
+            {
+              "at": 1798623795618,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 1
+            }
+          ],
+          "passed": true
+        }
+      ],
+      "p95Read": 1549,
+      "p95Write": 1537,
+      "seq": 23,
+      "hash": "de6db4194ea267b17ac2764354d1d10af16af5f30b46fcc49e224d676bd6a9d4"
+    },
+    {
+      "project": "xlx-guard75-e641c2e2d7",
+      "phase": "小样本预演通过",
+      "initial": 180,
+      "at": "2026-12-30T09:48:09.581Z",
+      "since": "2026-12-30T09:46:14.424Z",
+      "elapsed": 115,
+      "orders": 22,
+      "confirmed": 22,
+      "unknown": 0,
+      "requests": 90,
+      "reads": 64,
+      "checked": 22,
+      "firstConfirmed": 21,
+      "recoveredByQuery": 0,
+      "replayed": 1,
+      "duplicates": 3,
+      "failures": 1,
+      "redirected": 34,
+      "statuses": {
+        "503": 1
+      },
+      "faults": [
+        {
+          "mode": "network",
+          "z": "a",
+          "leader": "a",
+          "seq": 6,
+          "old": 16,
+          "begin": "2026-12-30T09:46:18.717Z",
+          "writes": 2,
+          "reads": 20,
+          "withdrawn": true,
+          "tookMs": 6302,
+          "to": "b",
+          "healedMs": 36032,
+          "new": 16,
+          "seqAfter": 11,
+          "hash": "0769eb260f59e68a2f5eba20c28f64fad19be17773c7a22f26a75f550131f0e2",
+          "leaderAfter": "c",
+          "orders": 193,
+          "events": [
+            {
+              "at": 1798624009507,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 10
+            },
+            {
+              "at": 1798623984450,
+              "kind": "摘流",
+              "reason": "多数派确认超时",
+              "seq": 6
+            },
+            {
+              "at": 1798623969590,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 1
+            }
+          ],
+          "passed": true
+        },
+        {
+          "mode": "network",
+          "z": "c",
+          "leader": "c",
+          "seq": 11,
+          "old": 16,
+          "begin": "2026-12-30T09:46:58.019Z",
+          "writes": 2,
+          "reads": 22,
+          "tookMs": 3681,
+          "withdrawn": true,
+          "to": "b",
+          "healedMs": 32811,
+          "new": 16,
+          "seqAfter": 15,
+          "hash": "66b9e1725f4021ab858094f41e9306dcd20fa9b8549f425eac4e5bfaacd2c725",
+          "leaderAfter": "b",
+          "orders": 197,
+          "events": [
+            {
+              "at": 1798624049093,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 15
+            },
+            {
+              "at": 1798624023163,
+              "kind": "摘流",
+              "reason": "多数派确认超时",
+              "seq": 11
+            },
+            {
+              "at": 1798623971530,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 2
+            }
+          ],
+          "passed": true
+        },
+        {
+          "mode": "network",
+          "z": "b",
+          "leader": "b",
+          "seq": 15,
+          "old": 16,
+          "begin": "2026-12-30T09:47:33.978Z",
+          "writes": 2,
+          "reads": 22,
+          "tookMs": 6102,
+          "withdrawn": true,
+          "to": "a",
+          "healedMs": 32490,
+          "new": 16,
+          "seqAfter": 21,
+          "hash": "502e819bc8a457615704fcbc4bb52c2a2dabe581878a3857cd385b163b958c89",
+          "leaderAfter": "c",
+          "orders": 202,
+          "events": [
+            {
+              "at": 1798624083222,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 21
+            },
+            {
+              "at": 1798624059581,
+              "kind": "摘流",
+              "reason": "多数派确认超时",
+              "seq": 15
+            },
+            {
+              "at": 1798623971229,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 2
+            }
+          ],
+          "passed": true
+        }
+      ],
+      "maxGapMs": 6734,
+      "lastAttempt": "2026-12-30T09:48:06.106Z",
+      "p95Read": 1951,
+      "p95Write": 1415,
+      "seq": 21,
+      "hash": "502e819bc8a457615704fcbc4bb52c2a2dabe581878a3857cd385b163b958c89"
+    },
+    {
+      "project": "xlx-guard75-3ea4ea216c",
+      "phase": "小样本预演通过",
+      "initial": 180,
+      "at": "2026-12-30T09:50:32.298Z",
+      "since": "2026-12-30T09:48:36.623Z",
+      "elapsed": 115,
+      "orders": 23,
+      "confirmed": 23,
+      "unknown": 0,
+      "requests": 92,
+      "reads": 66,
+      "checked": 23,
+      "firstConfirmed": 23,
+      "recoveredByQuery": 0,
+      "replayed": 0,
+      "duplicates": 3,
+      "failures": 0,
+      "redirected": 40,
+      "statuses": {},
+      "faults": [
+        {
+          "mode": "network",
+          "z": "c",
+          "leader": "c",
+          "seq": 6,
+          "old": 16,
+          "begin": "2026-12-30T09:48:40.875Z",
+          "writes": 2,
+          "reads": 22,
+          "tookMs": 6127,
+          "withdrawn": true,
+          "to": "a",
+          "healedMs": 32085,
+          "new": 16,
+          "seqAfter": 12,
+          "hash": "e71f24247c732a311a682a5f44170d904190882e9a87b9d04a277acf79b911d9",
+          "leaderAfter": "a",
+          "orders": 194,
+          "events": [
+            {
+              "at": 1798624150706,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 12
+            },
+            {
+              "at": 1798624125884,
+              "kind": "摘流",
+              "reason": "多数派确认超时",
+              "seq": 6
+            },
+            {
+              "at": 1798624111749,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 1
+            }
+          ],
+          "passed": true
+        },
+        {
+          "mode": "network",
+          "z": "a",
+          "leader": "a",
+          "seq": 12,
+          "old": 16,
+          "begin": "2026-12-30T09:49:16.300Z",
+          "writes": 2,
+          "reads": 24,
+          "tookMs": 6353,
+          "withdrawn": true,
+          "to": "b",
+          "healedMs": 35803,
+          "new": 16,
+          "seqAfter": 18,
+          "hash": "5b75639f5f780c84da67bfbdba90601bf4748af83ee5ec56fbf5cf87bfedcbbe",
+          "leaderAfter": "b",
+          "orders": 199,
+          "events": [
+            {
+              "at": 1798624188817,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 18
+            },
+            {
+              "at": 1798624162249,
+              "kind": "摘流",
+              "reason": "多数派确认超时",
+              "seq": 12
+            },
+            {
+              "at": 1798624112813,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 1
+            }
+          ],
+          "passed": true
+        },
+        {
+          "mode": "network",
+          "z": "b",
+          "leader": "b",
+          "seq": 18,
+          "old": 16,
+          "begin": "2026-12-30T09:49:55.277Z",
+          "writes": 2,
+          "reads": 20,
+          "tookMs": 3788,
+          "withdrawn": true,
+          "to": "a",
+          "healedMs": 33862,
+          "new": 16,
+          "seqAfter": 23,
+          "hash": "27581dfc4e3b47153d110796565d2fc4815678712d88f855f183879e91df3f18",
+          "leaderAfter": "a",
+          "orders": 203,
+          "events": [
+            {
+              "at": 1798624225627,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 23
+            },
+            {
+              "at": 1798624200897,
+              "kind": "摘流",
+              "reason": "多数派确认超时",
+              "seq": 18
+            },
+            {
+              "at": 1798624112320,
+              "kind": "核账通过",
+              "reason": "恢复接单",
+              "seq": 1
+            }
+          ],
+          "passed": true
+        }
+      ],
+      "maxGapMs": 6466,
+      "lastAttempt": "2026-12-30T09:50:28.469Z",
+      "p95Read": 1659,
+      "p95Write": 2604,
+      "seq": 23,
+      "hash": "27581dfc4e3b47153d110796565d2fc4815678712d88f855f183879e91df3f18"
+    }
+  ]
+}

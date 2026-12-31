@@ -17,9 +17,12 @@ const limit=384*1024
 // A ticket grants no write authority. The final head CAS is mandatory even
 // if the ticket expires. Failed sites cannot hold the queue indefinitely.
 export async function admission(onWait){
-  const lease=await rpc('lease/grant',{TTL:'14'})
+  // Elections can outlast the 2.4 s read timeout. Wait for the original
+  // grant once. Never replay a grant, write, order or payment on timeout.
+  const lease=await rpc('lease/grant',{TTL:'14'},5200)
   insist(lease.ID,'未获得调度凭据')
-  const release=async()=>{try{await rpc('lease/revoke',{ID:lease.ID},800)}catch{}}
+  let revoked
+  const release=()=>revoked??=rpc('lease/revoke',{ID:lease.ID},800).then(()=>true,()=>false)
   const self=code('delta/turn/'+randomUUID())
   try{
     await rpc('kv/put',{key:self,value:code('1'),lease:lease.ID})
@@ -31,12 +34,43 @@ export async function admission(onWait){
       if(list.kvs[0].key===self)return release
       if(onWait&&performance.now()-last>=150){
         last=performance.now()
-        await onWait()
+        await onWait(release)
+        if(revoked)return null
       }
       await new Promise(done=>setTimeout(done,45))
     }
     throw Error('排队超时，请核对原单')
   }catch(e){await release();throw e}
+}
+// Yield the global FIFO when a local replay enters a physical checkpoint.
+// At most one re-entry, before the worker has seen any order. An uncertain
+// lease outcome or a failed read is never a reason to re-submit a request.
+export async function orderTurn(cold,sync,ready){
+  for(let pass=0;pass<2;pass++){
+    if(cold.copying)await cold.copying
+    if(!ready())throw Error('本机正在追平')
+    let yielded=false,revoked=false
+    const refresh=async release=>{
+      if(!ready())throw Error('本机正在追平')
+      const yieldTurn=async()=>{
+        if(yielded)return
+        yielded=true
+        revoked=await release()
+      }
+      const base=await sync(yieldTurn)
+      // The last applied packet can itself have started the copy.
+      if(cold.copying)await yieldTurn()
+      if(yielded&&!revoked)throw Error('排队凭据释放未确认，请核对原单')
+      return base
+    }
+    const release=await admission(refresh)
+    if(!release)continue
+    try{
+      const base=await refresh(release)
+      if(!yielded)return {base,release}
+    }catch(e){await release();throw e}
+  }
+  throw Error('连续快照复制，未执行下单，请核对原单')
 }
 const value=v=>v?.response_range?.kvs?.[0]?.value
 export function segment(delta,seq,prev,digest,ddl){
@@ -171,7 +205,7 @@ export class Feed{
         const c=JSON.parse(readFileSync(this.cursor))
         if(c.seq>=h.feed.start-1&&c.seq<=h.seq){
           const cached=new Replica(this.file)
-          if(cached.digest===c.digest){this.replica=cached;this.seq=c.seq;return}
+          if(cached.digest===c.digest&&(c.seq!==h.seq||c.digest===h.hash)){this.replica=cached;this.seq=c.seq;return}
           cached.close()
         }
       }catch{}
@@ -198,9 +232,21 @@ export class Feed{
     }
     this.replica.connect(this.work)
   }
-  async pull(h,seed){
+  async waitForCopy(onCopy){
+    const copy=this.cold.copying
+    if(onCopy)await onCopy()
+    await copy
+  }
+  async pull(h,seed,onCopy){
     if(!h?.feed)return
-    if(this.cold?.copying)await this.cold.copying
+    // Both files are immutable while we observe this exact local revision.
+    // A background copy must fence writers, not verified same-revision reads.
+    // Do not skip the digest check, even for a matching sequence number.
+    if(this.replica&&this.seq===h.seq){
+      insist(this.replica.digest===h.feed.digest&&h.hash===h.feed.digest,'同步结果与多数派不符')
+      return
+    }
+    if(this.cold?.copying)await this.waitForCopy(onCopy)
     this.load(h)
     if(!this.replica&&this.cold)await this.cold.recover(this,h)
     if(!this.replica&&this.seq){
@@ -221,7 +267,7 @@ export class Feed{
       insist(r?.digest===entry.prev,'缺失前置版本，拒绝增量应用')
       const edits=r.decode(rows,parts),stage=r.stage(edits)
       insist(stage.digest===entry.digest,'增量应用后的摘要不一致')
-      if(this.cold?.copying)await this.cold.copying
+      if(this.cold?.copying)await this.waitForCopy(onCopy)
       r.apply(edits,stage,true)
       this.save(n)
       this.cold?.record(this.file,packet)

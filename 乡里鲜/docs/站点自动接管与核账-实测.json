@@ -1,0 +1,491 @@
+{
+  "version": "7.5.0",
+  "date": "2026-12-30",
+  "suite": {
+    "passed": 496,
+    "failed": 0,
+    "skipped": 0
+  },
+  "images": {
+    "node": "2961cf472b63",
+    "gateway": "dcb5ab5a71e2"
+  },
+  "scope": "本机 Docker 三节点加速故障演练，小样本。7.3、7.4 仅作历史对照。",
+  "drill": [
+    {
+      "step": "开始",
+      "ms": 0,
+      "id": "xlx-guard-f07de0873499"
+    },
+    {
+      "step": "三站就绪",
+      "ms": 12767,
+      "initial": 180,
+      "leader": "b",
+      "seq": 2
+    },
+    {
+      "step": "注入故障",
+      "ms": 14132,
+      "z": "a",
+      "mode": "supervisor",
+      "leader": "b",
+      "seq": 2
+    },
+    {
+      "step": "原地址下单成功",
+      "ms": 15538,
+      "z": "a",
+      "mode": "supervisor",
+      "switched": 1406,
+      "route": "c",
+      "executor": "c"
+    },
+    {
+      "step": "核账后自动回流",
+      "ms": 32182,
+      "z": "a",
+      "mode": "supervisor",
+      "healed": 17273,
+      "leader": "b",
+      "seq": 3,
+      "orders": 181,
+      "hash": "827c13da5797",
+      "events": [
+        {
+          "at": 1798622958707,
+          "kind": "核账通过",
+          "reason": "恢复接单",
+          "seq": 3
+        },
+        {
+          "at": 1798622952279,
+          "kind": "自动重启",
+          "reason": "监督进程无响应",
+          "seq": 3
+        },
+        {
+          "at": 1798622951618,
+          "kind": "等待双站核验",
+          "reason": "监督进程无响应"
+        },
+        {
+          "at": 1798622941819,
+          "kind": "核账通过",
+          "reason": "恢复接单",
+          "seq": 2
+        }
+      ]
+    },
+    {
+      "step": "注入故障",
+      "ms": 34254,
+      "z": "b",
+      "mode": "supervisor",
+      "leader": "b",
+      "seq": 3
+    },
+    {
+      "step": "原地址下单成功",
+      "ms": 35361,
+      "z": "b",
+      "mode": "supervisor",
+      "switched": 1107,
+      "route": "a",
+      "executor": "a"
+    },
+    {
+      "step": "核账后自动回流",
+      "ms": 52482,
+      "z": "b",
+      "mode": "supervisor",
+      "healed": 17398,
+      "leader": "c",
+      "seq": 5,
+      "orders": 182,
+      "hash": "d23affbd29d1",
+      "events": [
+        {
+          "at": 1798622978936,
+          "kind": "核账通过",
+          "reason": "恢复接单",
+          "seq": 5
+        },
+        {
+          "at": 1798622972467,
+          "kind": "自动重启",
+          "reason": "监督进程无响应",
+          "seq": 4
+        },
+        {
+          "at": 1798622971803,
+          "kind": "等待双站核验",
+          "reason": "监督进程无响应"
+        },
+        {
+          "at": 1798622939887,
+          "kind": "核账通过",
+          "reason": "恢复接单",
+          "seq": 1
+        }
+      ]
+    },
+    {
+      "step": "注入故障",
+      "ms": 53925,
+      "z": "a",
+      "mode": "worker",
+      "leader": "c",
+      "seq": 5
+    },
+    {
+      "step": "原地址下单成功",
+      "ms": 54893,
+      "z": "a",
+      "mode": "worker",
+      "switched": 968,
+      "route": "b",
+      "executor": "b"
+    },
+    {
+      "step": "核账后自动回流",
+      "ms": 62000,
+      "z": "a",
+      "mode": "worker",
+      "healed": 7531,
+      "leader": "c",
+      "seq": 6,
+      "orders": 183,
+      "hash": "a8a7b130d0e7",
+      "events": [
+        {
+          "at": 1798622989113,
+          "kind": "核账通过",
+          "reason": "恢复接单",
+          "seq": 6
+        },
+        {
+          "at": 1798622985575,
+          "kind": "摘流",
+          "reason": "追平并复核中",
+          "seq": 6
+        },
+        {
+          "at": 1798622958707,
+          "kind": "核账通过",
+          "reason": "恢复接单",
+          "seq": 3
+        },
+        {
+          "at": 1798622952279,
+          "kind": "自动重启",
+          "reason": "监督进程无响应",
+          "seq": 3
+        }
+      ]
+    },
+    {
+      "step": "注入故障",
+      "ms": 63276,
+      "z": "a",
+      "mode": "lag",
+      "leader": "c",
+      "seq": 6
+    },
+    {
+      "step": "原地址下单成功",
+      "ms": 67101,
+      "z": "a",
+      "mode": "lag",
+      "switched": 3825,
+      "route": "b",
+      "executor": "b"
+    },
+    {
+      "step": "核账后自动回流",
+      "ms": 84476,
+      "z": "a",
+      "mode": "lag",
+      "healed": 20340,
+      "leader": "c",
+      "seq": 8,
+      "orders": 185,
+      "hash": "7bce0b5be75c",
+      "events": [
+        {
+          "at": 1798623011568,
+          "kind": "核账通过",
+          "reason": "恢复接单",
+          "seq": 8
+        },
+        {
+          "at": 1798623005062,
+          "kind": "自动重启",
+          "reason": "请求队列无进展",
+          "seq": 8
+        },
+        {
+          "at": 1798623004484,
+          "kind": "等待双站核验",
+          "reason": "请求队列无进展"
+        },
+        {
+          "at": 1798622996577,
+          "kind": "摘流",
+          "reason": "请求队列无进展",
+          "seq": 6
+        }
+      ]
+    },
+    {
+      "step": "通过",
+      "ms": 89656,
+      "initial": 180,
+      "newOrders": 29,
+      "replays": 4,
+      "requests": 37,
+      "errors": [],
+      "nodes": [
+        {
+          "id": "a",
+          "orders": 209,
+          "seq": 11,
+          "hash": "c329d487bc0c"
+        },
+        {
+          "id": "b",
+          "orders": 209,
+          "seq": 11,
+          "hash": "c329d487bc0c"
+        },
+        {
+          "id": "c",
+          "orders": 209,
+          "seq": 11,
+          "hash": "c329d487bc0c"
+        }
+      ]
+    },
+    {
+      "step": "已清理独立演练项目",
+      "ms": 98944,
+      "id": "xlx-guard-f07de0873499"
+    }
+  ],
+  "previous": [
+    {
+      "project": "xlx-million73-final-a930dc16",
+      "clock": {
+        "since": "2026-12-30T08:59:14.833Z",
+        "phase": "持续读写中",
+        "at": "2026-12-30T09:32:46.873Z",
+        "elapsed": 2012,
+        "minutes": 1440,
+        "reads": 2286,
+        "orders": 64,
+        "checked": 64,
+        "failures": 18,
+        "unknown": 0
+      },
+      "burst": null,
+      "checked": {
+        "at": "2026-12-30T09:32:46.212Z",
+        "seq": 83,
+        "hash": "144871ba7b3b",
+        "totals": [
+          1000064,
+          1000064,
+          1000064
+        ],
+        "equal": true
+      },
+      "errors": {
+        "c points 503": 18
+      },
+      "incidents": {
+        "http": [
+          {
+            "name": "c points 503",
+            "count": 18,
+            "empty": 14,
+            "over12s": 0,
+            "over29s": 0,
+            "maxMs": 1138,
+            "first": "2026-12-30T09:18:24.961Z",
+            "last": "2026-12-30T09:32:04.706Z"
+          }
+        ],
+        "gaps": 0,
+        "windows": [
+          {
+            "zone": "c",
+            "from": "2026-12-30T09:18:28.842Z",
+            "to": "2026-12-30T09:19:34.169Z",
+            "observed": "观测恢复",
+            "seconds": 65.3,
+            "offlineSamples": 13,
+            "withdrawnSamples": 0,
+            "maxLag": 0,
+            "peakPending": 1
+          },
+          {
+            "zone": "a",
+            "from": "2026-12-30T08:59:19.919Z",
+            "to": "2026-12-30T08:59:24.920Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 1
+          },
+          {
+            "zone": "b",
+            "from": "2026-12-30T08:59:19.919Z",
+            "to": "2026-12-30T08:59:24.920Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T08:59:19.919Z",
+            "to": "2026-12-30T08:59:24.920Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 1
+          }
+        ],
+        "note": "UTC 时间。仅展示最长 30 段失联、摘流或落后，忽略少于 10 秒且只落后 1 版的瞬时变化。采样中断不判为恢复。旧记录未记录接单状态时只看心跳和同步。窗口与错误时间相近不能单独证明因果。"
+      }
+    },
+    {
+      "project": "xlx-probe74-final-bf3e3ec0",
+      "clock": null,
+      "burst": {
+        "first": 363,
+        "found": 3,
+        "replay": 30,
+        "actual": 396,
+        "duplicate": 0,
+        "lost": 0,
+        "unresolved": 0
+      },
+      "checked": {
+        "at": "2026-12-30T08:56:38.978Z",
+        "seq": 95,
+        "hash": "e95afd33ab23",
+        "totals": [
+          1000396,
+          1000396,
+          1000396
+        ],
+        "equal": true
+      },
+      "errors": {
+        "b submit 503": 8,
+        "a submit 504": 12,
+        "a submit 503": 12,
+        "a submit 502": 1
+      },
+      "incidents": {
+        "http": [
+          {
+            "name": "b submit 503",
+            "count": 8,
+            "empty": 0,
+            "over12s": 8,
+            "over29s": 0,
+            "maxMs": 14022,
+            "first": "2026-12-30T08:47:54.004Z",
+            "last": "2026-12-30T08:48:07.502Z"
+          },
+          {
+            "name": "a submit 504",
+            "count": 12,
+            "empty": 12,
+            "over12s": 12,
+            "over29s": 12,
+            "maxMs": 30050,
+            "first": "2026-12-30T08:48:10.680Z",
+            "last": "2026-12-30T08:48:44.478Z"
+          },
+          {
+            "name": "a submit 503",
+            "count": 12,
+            "empty": 11,
+            "over12s": 0,
+            "over29s": 0,
+            "maxMs": 5577,
+            "first": "2026-12-30T08:48:10.690Z",
+            "last": "2026-12-30T08:48:27.160Z"
+          },
+          {
+            "name": "a submit 502",
+            "count": 1,
+            "empty": 1,
+            "over12s": 0,
+            "over29s": 0,
+            "maxMs": 6809,
+            "first": "2026-12-30T08:48:22.132Z",
+            "last": "2026-12-30T08:48:22.132Z"
+          }
+        ],
+        "gaps": 1,
+        "windows": [
+          {
+            "zone": "a",
+            "from": "2026-12-30T08:47:59.134Z",
+            "to": "2026-12-30T08:56:25.116Z",
+            "observed": "观测恢复",
+            "seconds": 506,
+            "offlineSamples": 87,
+            "withdrawnSamples": 0,
+            "maxLag": 25,
+            "peakPending": 3
+          },
+          {
+            "zone": "b",
+            "from": "2026-12-30T08:48:09.179Z",
+            "to": "2026-12-30T08:48:19.445Z",
+            "observed": "观测恢复",
+            "seconds": 10.3,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 2
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T08:47:29.100Z",
+            "to": "2026-12-30T08:47:39.103Z",
+            "observed": "观测恢复",
+            "seconds": 10,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 1,
+            "peakPending": 2
+          },
+          {
+            "zone": "b",
+            "from": "2026-12-30T08:56:20.112Z",
+            "to": "2026-12-30T08:56:30.125Z",
+            "observed": "观测恢复",
+            "seconds": 10,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 2
+          }
+        ],
+        "note": "UTC 时间。仅展示最长 30 段失联、摘流或落后，忽略少于 10 秒且只落后 1 版的瞬时变化。采样中断不判为恢复。旧记录未记录接单状态时只看心跳和同步。窗口与错误时间相近不能单独证明因果。"
+      }
+    }
+  ]
+}

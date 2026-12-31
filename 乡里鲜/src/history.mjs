@@ -89,24 +89,52 @@ export function historyView(sql,id,{rev,body},day,type){
   }
   return {rev,db}
 }
+// The worker may finish while a supervisor is comparing a private database.
+// Only the serialized clock (or an explicit foreground request) may persist
+// a result in an HA process. Stale results never replace a newer plan.
+export function careInbox(sql,care,dayNow=dateStr){
+  const pending=new Map()
+  function save(id,day,{rev,body},strict=false){
+    const current=sql.prepare('SELECT rev FROM books WHERE id=?').get(id)
+    if(!current||current.rev!==rev||dayNow()!==day){
+      if(strict)throw Object.assign(Error('分析期间账本已更新，请刷新'),{status:409})
+      return
+    }
+    const prev=care.state.get(id)
+    if(prev?.day===day&&prev.rev===rev)return
+    care.save.run(id,day,rev,new Date().toISOString(),body)
+  }
+  return {
+    stage(id,day,result){pending.set(id,{day,result})},
+    flush(){
+      for(const [id,{day,result}] of pending){
+        save(id,day,result)
+        pending.delete(id)
+      }
+    },
+    save
+  }
+}
 const running=new Map()
-export async function planCare(filename,sql,id,care){
+export async function planCare(filename,sql,id,care,inbox=careInbox(sql,care),defer=false){
   const row=sql.prepare('SELECT body,rev FROM books WHERE id=?').get(id)
   if(!largeBook(row))return care.update(id)
   const day=dateStr(),prev=care.state.get(id)
   if(prev?.day===day&&prev.rev===row.rev)return
-  if(running.has(id))return running.get(id)
-  const job=new Promise((ok,fail)=>{
-    const worker=new Worker(new URL('./care-worker.mjs',import.meta.url),{workerData:{filename,id,day}})
-    worker.once('message',ok)
-    worker.once('error',fail)
-    worker.once('exit',()=>fail(Error('客户分析线程已退出')))
-    worker.unref()
-  }).then(({rev,body})=>{
-    if(sql.prepare('SELECT rev FROM books WHERE id=?').get(id)?.rev!==rev)throw Object.assign(Error('分析期间账本已更新，请刷新'),{status:409})
-    care.save.run(id,day,rev,new Date().toISOString(),body)
-  }).finally(()=>running.delete(id))
-  running.set(id,job)
-  return job
+  const key=JSON.stringify([filename,id,day])
+  let job=running.get(key)
+  if(!job){
+    job=new Promise((ok,fail)=>{
+      const worker=new Worker(new URL('./care-worker.mjs',import.meta.url),{workerData:{filename,id,day}})
+      worker.once('message',ok)
+      worker.once('error',fail)
+      worker.once('exit',()=>fail(Error('客户分析线程已退出')))
+      worker.unref()
+    }).finally(()=>running.delete(key))
+    running.set(key,job)
+  }
+  const result=await job
+  if(defer)inbox.stage(id,day,result)
+  else inbox.save(id,day,result,true)
 }
 export {cashOpening} from './opening.mjs'

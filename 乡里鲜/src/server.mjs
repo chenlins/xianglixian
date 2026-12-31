@@ -37,7 +37,7 @@ import {companies as registry,scope} from './companies.mjs'
 import {miniAPI,readSettings} from './wechat.mjs'
 import {portal,ownerFor,previous,reconcile,accessKeys} from './portal.mjs'
 import http from 'node:http'
-import {historyView,largeBook,planCare} from './history.mjs'
+import {historyView,largeBook,planCare,careInbox} from './history.mjs'
 import {sendStream,legacy} from './stream.mjs'
 import {analytics} from './analytics.mjs'
 import {sendBook,receiveBook} from './book-stream.mjs'
@@ -162,7 +162,8 @@ const projected=(type,fallback)=>(id,day)=>{
 const demand=forecasts(db,projected('forecast',snapshot))
 const daily=reports(db,projected('daily',adminView),undefined,demand.current)
 const care=carePlans(db,projected('care',adminView))
-const careJob=id=>planCare(filename,db,id,care)
+const careResults=careInbox(db,care)
+const careJob=(id,background=false)=>planCare(filename,db,id,care,careResults,background&&pairMode)
 const chat=chats(db,snapshot,requests)
 // 服务重启补跑。请求入口也按当前时刻检查，避免定时器间隔内收款或占货。
 const tickSymbol=Symbol('clock')
@@ -259,19 +260,22 @@ function sweep(id){
 function sweepAll(){
   for(const {id} of org.all())try{sweep(id)}catch(e){console.error('截单或提货提醒失败，将重试',e.message)}
 }
-sweepAll()
+// In a multi-writer group only the elected clock may run scheduled
+// writes. Starting a follower must leave the verified work copy unchanged.
+if(!regionalRows)sweepAll()
 if(!pairMode)setInterval(sweepAll,5000).unref()
 function runDaily(){
   try{demand.tick()}catch(e){console.error('销量预测失败，下一分钟重试',e.message)}
-  try{for(const {id} of db.prepare('SELECT id FROM books').all())careJob(id).catch(e=>console.error('客户维护分析暂未完成',e.message))}catch(e){console.error('客户维护清单生成失败，下一分钟重试',e.message)}
+  try{for(const {id} of db.prepare('SELECT id FROM books').all())careJob(id,true).catch(e=>console.error('客户维护分析暂未完成',e.message))}catch(e){console.error('客户维护清单生成失败，下一分钟重试',e.message)}
   try{daily.tick()}catch(e){console.error('经营日报生成失败，下一分钟重试',e.message)}
 }
-runDaily()
+if(!regionalRows)runDaily()
 const dailyTimer=pairMode?null:setInterval(runDaily,60000)
 dailyTimer?.unref()
 // 强一致演练中的定时写入也通过监督进程队列。避免任务在业务快照之间自行提交。
-let lastDaily=Date.now(),lastPurge=Date.now()
+let lastDaily=regionalRows?0:Date.now(),lastPurge=Date.now()
 async function pairClock(){
+  careResults.flush()
   await settle()
   sweepAll()
   await emitNotices()

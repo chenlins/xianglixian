@@ -1,0 +1,78 @@
+{
+  "at": "2026-12-30T10:45:54.005Z",
+  "note": "独立的三个 Node 进程，环回 HTTP，模拟 B 站入队，A、C 固定为满。每组只测第一轮，等待不等于成功。没有真实订单或容器长测流量。",
+  "records": [
+    {
+      "version": "7.5-route",
+      "n": 3,
+      "room": 1,
+      "probes": 3,
+      "issued": 0,
+      "sent": 3,
+      "accepted": 1,
+      "rejected503": 2,
+      "waiting": 0,
+      "peak": 72
+    },
+    {
+      "version": "后续源码",
+      "n": 3,
+      "room": 1,
+      "probes": 3,
+      "issued": 1,
+      "sent": 1,
+      "accepted": 1,
+      "rejected503": 0,
+      "waiting": 2,
+      "peak": 72
+    },
+    {
+      "version": "7.5-route",
+      "n": 24,
+      "room": 2,
+      "probes": 3,
+      "issued": 0,
+      "sent": 6,
+      "accepted": 2,
+      "rejected503": 4,
+      "waiting": 18,
+      "peak": 72
+    },
+    {
+      "version": "后续源码",
+      "n": 24,
+      "room": 2,
+      "probes": 3,
+      "issued": 2,
+      "sent": 2,
+      "accepted": 2,
+      "rejected503": 0,
+      "waiting": 22,
+      "peak": 72
+    },
+    {
+      "version": "7.5-route",
+      "n": 24,
+      "room": 4,
+      "probes": 3,
+      "issued": 0,
+      "sent": 12,
+      "accepted": 4,
+      "rejected503": 8,
+      "waiting": 12,
+      "peak": 72
+    },
+    {
+      "version": "后续源码",
+      "n": 24,
+      "room": 4,
+      "probes": 3,
+      "issued": 4,
+      "sent": 4,
+      "accepted": 4,
+      "rejected503": 0,
+      "waiting": 20,
+      "peak": 72
+    }
+  ]
+}

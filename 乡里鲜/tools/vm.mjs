@@ -26,10 +26,10 @@ export function vmConfig(id,base,secret,release){
 }
 export function build(regional=false){
   const home=storage(regional)
-  const images=regional?['xlx-region-node:7.4','xlx-region-gateway:7.4']:['xlx-host-node:6.4','xlx-host-gateway:6.4']
+  const images=regional?['xlx-region-node:7.5-dev','xlx-region-gateway:7.5-dev']:['xlx-host-node:6.4','xlx-host-gateway:6.4']
   mkdirSync(join(home,'bundle'),{recursive:true})
   const file=join(home,'bundle','images.tar')
-  docker(['build','-f','deploy/vm/Dockerfile','--target',regional?'routed':'runner','-t',regional?'xlx-route-qemu:7.4':'xlx-qemu:6.4','deploy'])
+  docker(['build','-f','deploy/vm/Dockerfile','--target',regional?'routed':'runner','-t',regional?'xlx-route-qemu:7.5-dev':'xlx-qemu:6.4','deploy'])
   for(const [i,name] of images.entries()){
     docker(['build','-f','deploy/mesh/Dockerfile','--target',i?(regional?'region-gateway':'host-gateway'):'node','-t',name,'.'])
   }

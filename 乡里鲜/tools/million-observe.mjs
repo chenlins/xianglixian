@@ -36,7 +36,7 @@ export async function observe(lab,compose,out,initial){
     pending=true
     try{
       const s=await lab.diagnostics()
-      write('采样',{seq:s.seq,cut:s.feed?.cut,arch:s.archive?.floor,n:s.nodes.map(n=>[n.id,n.up,n.lag,n.performance?.pending,n.cold?.latest,n.cold?.error])})
+      write('采样',{seq:s.seq,cut:s.feed?.cut,arch:s.archive?.floor,n:s.nodes.map(n=>[n.id,n.up,n.lag,n.performance?.pending,n.cold?.latest,n.cold?.error,n.matched,n.performance?.peak,n.error,n.serving,n.guard?.checks])})
     }catch{write('采样',{error:'status timeout'})}finally{pending=false}
   },5000).unref()
 }

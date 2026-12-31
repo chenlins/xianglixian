@@ -1,0 +1,382 @@
+{
+  "at": "2026-12-30T10:13:28.394Z",
+  "note": "7.3 取运行中快照，unknown 为累计需要查单次数。7.4 为并发短测。均不计入 7.5 或 7.5-tune。",
+  "items": [
+    {
+      "id": "xlx-million73-final-a930dc16",
+      "clock": {
+        "since": "2026-12-30T08:59:14.833Z",
+        "phase": "短暂异常，等待恢复",
+        "at": "2026-12-30T10:13:19.105Z",
+        "elapsed": 4444,
+        "minutes": 1440,
+        "reads": 4690,
+        "orders": 132,
+        "checked": 132,
+        "failures": 107,
+        "unknown": 1
+      },
+      "burst": null,
+      "checked": {
+        "at": "2026-12-30T10:11:50.609Z",
+        "seq": 166,
+        "hash": "ba061efd6128",
+        "totals": [
+          1000132,
+          1000132,
+          1000132
+        ],
+        "equal": true
+      },
+      "errors": {
+        "c points 503": 106,
+        "b submit 503": 1
+      },
+      "events": {
+        "xlxa 写入保护": 1,
+        "xlxa apply request took too long": 153,
+        "gatea no upstreams available": 19,
+        "xlxb 写入保护": 1,
+        "xlxb connection refused": 2,
+        "xlxb apply request took too long": 145,
+        "gateb no upstreams available": 20,
+        "xlxc 写入保护": 8,
+        "xlxc 取得任期": 1,
+        "xlxc leader failed to send out heartbeat": 130,
+        "xlxc apply request took too long": 146,
+        "gatec no upstreams available": 171,
+        "xlxa slow fdatasync": 6,
+        "xlxb slow fdatasync": 5,
+        "xlxc slow fdatasync": 8,
+        "xlxc 本机正在追平": 7
+      },
+      "incidents": {
+        "http": [
+          {
+            "name": "c points 503",
+            "count": 106,
+            "empty": 88,
+            "over12s": 0,
+            "over29s": 0,
+            "maxMs": 3826,
+            "first": "2026-12-30T09:18:24.961Z",
+            "last": "2026-12-30T10:13:19.104Z"
+          },
+          {
+            "name": "b submit 503",
+            "count": 1,
+            "empty": 0,
+            "over12s": 1,
+            "over29s": 0,
+            "maxMs": 14859,
+            "first": "2026-12-30T10:00:31.745Z",
+            "last": "2026-12-30T10:00:31.745Z"
+          }
+        ],
+        "gaps": 0,
+        "windows": [
+          {
+            "zone": "c",
+            "from": "2026-12-30T10:01:13.349Z",
+            "to": "2026-12-30T10:02:58.499Z",
+            "observed": "观测恢复",
+            "seconds": 105.2,
+            "offlineSamples": 21,
+            "withdrawnSamples": 0,
+            "maxLag": 0,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T09:18:28.842Z",
+            "to": "2026-12-30T09:19:34.169Z",
+            "observed": "观测恢复",
+            "seconds": 65.3,
+            "offlineSamples": 13,
+            "withdrawnSamples": 0,
+            "maxLag": 0,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T09:43:39.360Z",
+            "to": "2026-12-30T09:44:34.216Z",
+            "observed": "观测恢复",
+            "seconds": 54.9,
+            "offlineSamples": 11,
+            "withdrawnSamples": 0,
+            "maxLag": 0,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T10:12:30.362Z",
+            "to": "2026-12-30T10:13:20.456Z",
+            "observed": "观测恢复",
+            "seconds": 50.1,
+            "offlineSamples": 10,
+            "withdrawnSamples": 0,
+            "maxLag": 0,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T09:40:59.134Z",
+            "to": "2026-12-30T09:41:48.968Z",
+            "observed": "观测恢复",
+            "seconds": 49.8,
+            "offlineSamples": 10,
+            "withdrawnSamples": 0,
+            "maxLag": 0,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T10:08:49.812Z",
+            "to": "2026-12-30T10:09:29.664Z",
+            "observed": "观测恢复",
+            "seconds": 39.9,
+            "offlineSamples": 8,
+            "withdrawnSamples": 0,
+            "maxLag": 0,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T09:35:23.062Z",
+            "to": "2026-12-30T09:35:57.864Z",
+            "observed": "观测恢复",
+            "seconds": 34.8,
+            "offlineSamples": 7,
+            "withdrawnSamples": 0,
+            "maxLag": 0,
+            "peakPending": 1
+          },
+          {
+            "zone": "a",
+            "from": "2026-12-30T08:59:19.919Z",
+            "to": "2026-12-30T08:59:24.920Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 1
+          },
+          {
+            "zone": "b",
+            "from": "2026-12-30T08:59:19.919Z",
+            "to": "2026-12-30T08:59:24.920Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T08:59:19.919Z",
+            "to": "2026-12-30T08:59:24.920Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T09:16:18.039Z",
+            "to": "2026-12-30T09:16:23.085Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 1,
+            "withdrawnSamples": 0,
+            "maxLag": 0,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T09:33:07.651Z",
+            "to": "2026-12-30T09:33:12.660Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 2
+          },
+          {
+            "zone": "a",
+            "from": "2026-12-30T09:58:17.852Z",
+            "to": "2026-12-30T09:58:22.857Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 1
+          },
+          {
+            "zone": "b",
+            "from": "2026-12-30T09:58:17.852Z",
+            "to": "2026-12-30T09:58:22.857Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 1
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T09:58:17.852Z",
+            "to": "2026-12-30T09:58:22.857Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 1
+          }
+        ],
+        "note": "UTC 时间。仅展示最长 30 段失联、摘流或落后，忽略少于 10 秒且只落后 1 版的瞬时变化。采样中断不判为恢复。旧记录未记录接单状态时只看心跳和同步。窗口与错误时间相近不能单独证明因果。"
+      }
+    },
+    {
+      "id": "xlx-probe74-final-bf3e3ec0",
+      "clock": null,
+      "burst": {
+        "first": 363,
+        "found": 3,
+        "replay": 30,
+        "actual": 396,
+        "duplicate": 0,
+        "lost": 0,
+        "unresolved": 0
+      },
+      "checked": {
+        "at": "2026-12-30T08:56:38.978Z",
+        "seq": 95,
+        "hash": "e95afd33ab23",
+        "totals": [
+          1000396,
+          1000396,
+          1000396
+        ],
+        "equal": true
+      },
+      "errors": {
+        "b submit 503": 8,
+        "a submit 504": 12,
+        "a submit 503": 12,
+        "a submit 502": 1
+      },
+      "events": {},
+      "incidents": {
+        "http": [
+          {
+            "name": "b submit 503",
+            "count": 8,
+            "empty": 0,
+            "over12s": 8,
+            "over29s": 0,
+            "maxMs": 14022,
+            "first": "2026-12-30T08:47:54.004Z",
+            "last": "2026-12-30T08:48:07.502Z"
+          },
+          {
+            "name": "a submit 504",
+            "count": 12,
+            "empty": 12,
+            "over12s": 12,
+            "over29s": 12,
+            "maxMs": 30050,
+            "first": "2026-12-30T08:48:10.680Z",
+            "last": "2026-12-30T08:48:44.478Z"
+          },
+          {
+            "name": "a submit 503",
+            "count": 12,
+            "empty": 11,
+            "over12s": 0,
+            "over29s": 0,
+            "maxMs": 5577,
+            "first": "2026-12-30T08:48:10.690Z",
+            "last": "2026-12-30T08:48:27.160Z"
+          },
+          {
+            "name": "a submit 502",
+            "count": 1,
+            "empty": 1,
+            "over12s": 0,
+            "over29s": 0,
+            "maxMs": 6809,
+            "first": "2026-12-30T08:48:22.132Z",
+            "last": "2026-12-30T08:48:22.132Z"
+          }
+        ],
+        "gaps": 1,
+        "windows": [
+          {
+            "zone": "a",
+            "from": "2026-12-30T08:47:59.134Z",
+            "to": "2026-12-30T08:56:25.116Z",
+            "observed": "观测恢复",
+            "seconds": 506,
+            "offlineSamples": 87,
+            "withdrawnSamples": 0,
+            "maxLag": 25,
+            "peakPending": 3
+          },
+          {
+            "zone": "b",
+            "from": "2026-12-30T08:48:09.179Z",
+            "to": "2026-12-30T08:48:19.445Z",
+            "observed": "观测恢复",
+            "seconds": 10.3,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 2
+          },
+          {
+            "zone": "c",
+            "from": "2026-12-30T08:47:29.100Z",
+            "to": "2026-12-30T08:47:39.103Z",
+            "observed": "观测恢复",
+            "seconds": 10,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 1,
+            "peakPending": 2
+          },
+          {
+            "zone": "b",
+            "from": "2026-12-30T08:56:20.112Z",
+            "to": "2026-12-30T08:56:30.125Z",
+            "observed": "观测恢复",
+            "seconds": 10,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 2
+          },
+          {
+            "zone": "b",
+            "from": "2026-12-30T08:56:35.140Z",
+            "to": "2026-12-30T08:56:40.139Z",
+            "observed": "观测恢复",
+            "seconds": 5,
+            "offlineSamples": 0,
+            "withdrawnSamples": 0,
+            "maxLag": 2,
+            "peakPending": 2
+          }
+        ],
+        "note": "UTC 时间。仅展示最长 30 段失联、摘流或落后，忽略少于 10 秒且只落后 1 版的瞬时变化。采样中断不判为恢复。旧记录未记录接单状态时只看心跳和同步。窗口与错误时间相近不能单独证明因果。"
+      }
+    }
+  ]
+}

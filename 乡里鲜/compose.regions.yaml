@@ -1,5 +1,5 @@
 x-vm: &vm
-  image: xlx-route-qemu:7.4
+  image: xlx-route-qemu:7.5-dev
   network_mode: service:lan
   depends_on:
     lan:
@@ -12,7 +12,7 @@ x-vm: &vm
   init: true
 services:
   lan:
-    image: xlx-route-qemu:7.4
+    image: xlx-route-qemu:7.5-dev
     devices: [/dev/net/tun]
     cap_add: [NET_ADMIN]
     volumes:

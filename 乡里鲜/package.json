@@ -1,6 +1,6 @@
 {
   "name": "xianglixian-local",
-  "version": "7.4.0",
+  "version": "7.5.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -24,6 +24,7 @@
     "stress:million74": "node tools/million74.mjs",
     "stress:million73": "node tools/million73.mjs",
     "stress:regions": "node tools/region-pressure.mjs",
+    "test:guard": "node tools/region-guard-drill.mjs",
     "test:regions": "node tools/vm.mjs regions test",
     "vm": "node tools/vm.mjs",
     "test:vm": "node tools/vm.mjs test",

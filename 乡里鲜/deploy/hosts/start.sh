@@ -11,7 +11,7 @@ esac
 if [ "${XLX_REGION:-0}" = 1 ]; then
   [ "$HOST_IP" = "10.205.$number.11" ] && [ "$PREFIX" = "10.205.$number" ] || exit 1
   a=10.205.11.11 b=10.205.12.11 c=10.205.13.11
-  node=xlx-region-node:7.4 gate=xlx-region-gateway:7.4
+  node=xlx-region-node:7.5-dev gate=xlx-region-gateway:7.5-dev
   export XLX_REGION=1 XLX_VIP=''
 else
   [ "$HOST_IP" = "$PREFIX.$number" ] || exit 1
@@ -50,6 +50,6 @@ done
 set -- --network host --label "xlx.host=$ID" --restart unless-stopped \
  --add-host "xlxa:$a" --add-host "xlxb:$b" --add-host "xlxc:$c" \
  -e XLX_MESH_KEY -e XLX_REGION -e XLX_VIP -e XLX_HOST_MODE -e XLX_HOST_IP -e XLX_MESH_PUBLIC
-docker run -d --name xlx-node "$@" -v "$data:/state" -e XLX_ENGINE_ID -e XLX_ENGINE_VERSION -e XLX_BOOT_ID -e "XLX_MEMBER=$ID" "$node"
+docker run -d --init --name xlx-node "$@" -v "$data:/state" -e XLX_ENGINE_ID -e XLX_ENGINE_VERSION -e XLX_BOOT_ID -e "XLX_MEMBER=$ID" "$node"
 if [ "$XLX_REGION" = 0 ]; then set -- "$@" --cap-add NET_ADMIN --cap-add NET_RAW; fi
 docker run -d --name xlx-gateway --cap-drop ALL "$@" -e "XLX_GATEWAY=$gateway" "$gate"

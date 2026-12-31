@@ -1,0 +1,83 @@
+{
+  "at": "2026-12-30T10:59:00.232Z",
+  "details": [
+    {
+      "project": "xlx-million73-final-a930dc16",
+      "groups": {
+        "c points 503": {
+          "errors": 142,
+          "over29s": 0,
+          "gaps": 0,
+          "offline": 130,
+          "lagging": 130,
+          "drained": 0,
+          "cut": 0,
+          "peak": 1,
+          "maxLag": 0
+        },
+        "b submit 503": {
+          "errors": 3,
+          "over29s": 0,
+          "gaps": 0,
+          "offline": 0,
+          "lagging": 1,
+          "drained": 0,
+          "cut": 3,
+          "peak": 4,
+          "maxLag": 1
+        }
+      },
+      "note": "按请求起止两端向外各取最近源站样本，含期间采样。相邻超过15秒、缺站或边界缺失计 gaps。离线、落后或不一致、摘流、快照切换可重叠。旧版缺摘流字段，零不代表一定可接单。源站不一定是执行站。仅供相关性排查。"
+    },
+    {
+      "project": "xlx-probe74-final-bf3e3ec0",
+      "groups": {
+        "b submit 503": {
+          "errors": 8,
+          "over29s": 0,
+          "gaps": 0,
+          "offline": 0,
+          "lagging": 4,
+          "drained": 0,
+          "cut": 4,
+          "peak": 2,
+          "maxLag": 1
+        },
+        "a submit 504": {
+          "errors": 12,
+          "over29s": 12,
+          "gaps": 0,
+          "offline": 0,
+          "lagging": 12,
+          "drained": 0,
+          "cut": 2,
+          "peak": 3,
+          "maxLag": 25
+        },
+        "a submit 503": {
+          "errors": 12,
+          "over29s": 0,
+          "gaps": 0,
+          "offline": 0,
+          "lagging": 12,
+          "drained": 0,
+          "cut": 0,
+          "peak": 3,
+          "maxLag": 25
+        },
+        "a submit 502": {
+          "errors": 1,
+          "over29s": 0,
+          "gaps": 0,
+          "offline": 0,
+          "lagging": 1,
+          "drained": 0,
+          "cut": 0,
+          "peak": 3,
+          "maxLag": 20
+        }
+      },
+      "note": "按请求起止两端向外各取最近源站样本，含期间采样。相邻超过15秒、缺站或边界缺失计 gaps。离线、落后或不一致、摘流、快照切换可重叠。旧版缺摘流字段，零不代表一定可接单。源站不一定是执行站。仅供相关性排查。"
+    }
+  ]
+}

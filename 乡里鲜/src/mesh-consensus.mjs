@@ -20,31 +20,57 @@ export function startMember(id){
     '--election-timeout=1500','--log-level=warn']
   return spawn('/usr/local/bin/etcd',args,{stdio:['ignore','ignore','inherit'],env:{PATH:process.env.PATH}})
 }
+// A connection failure may occur after the HTTP headers, while waiting
+// for the quorum response body. Keep both in the same timeout boundary.
+// Only the two read-only RPCs below may be issued a second time.
 export async function rpc(path,body={},ms=2400){
-  let r
-  // Only repeat observational requests. A timed-out transaction, lease or
-  // payment must be reconciled against the committed head, never replayed.
   const observe=['kv/range','maintenance/status'].includes(path)&&ms===2400
-  for(let i=0;;i++){
+  const payload=JSON.stringify(body)
+  for(let attempt=1;;attempt++){
     try{
-      r=await fetch('http://127.0.0.1:2379/v3/'+path,{method:'POST',headers:{'content-type':'application/json'},
-        body:JSON.stringify(body),signal:AbortSignal.timeout(ms)})
-      break
+      const r=await fetch('http://127.0.0.1:2379/v3/'+path,{method:'POST',headers:{'content-type':'application/json'},
+        body:payload,signal:AbortSignal.timeout(ms)})
+      if(!r.ok){
+        await r.body?.cancel().catch(()=>{})
+        throw Object.assign(Error('多数派不可用或存储拒绝请求 '+r.status),{status:r.status})
+      }
+      const value=await r.json()
+      insist(!value.error,'一致性服务不可用')
+      return value
     }catch(e){
-      if(observe&&!i&&e.name==='TimeoutError')continue
-      throw Error('一致性接口 '+path+' '+(i+1)+' 次 × '+ms+'ms '+e.message,{cause:e})
+      const code=e.cause?.code||e.code
+      const transient=[502,503,504].includes(e.status)||e.name==='TimeoutError'||['ECONNRESET','ECONNREFUSED','EPIPE','UND_ERR_SOCKET','UND_ERR_CONNECT_TIMEOUT'].includes(code)
+      if(observe&&attempt===1&&transient){
+        // Avoid hammering the local member as its service is coming up.
+        if(e.name!=='TimeoutError')await new Promise(resolve=>setTimeout(resolve,e.status?300:80))
+        continue
+      }
+      throw Error('一致性接口 '+path+' '+attempt+' 次 × '+ms+'ms '+(code||e.name)+' '+e.message,{cause:e})
     }
   }
-  if(!r.ok)throw Error('多数派不可用或存储拒绝请求 '+r.status)
-  const value=await r.json()
-  insist(!value.error,'一致性服务不可用')
-  return value
+}
+// Route only after a fresh linearizable quorum observation. Coalesce
+// concurrent preflights, never cache a past success across an election.
+let observing
+export function quorumAvailable(){
+  if(!observing){
+    observing=rpc('kv/range',{key:control,count_only:true},470)
+      .then(r=>Number(r.count)===1,()=>false)
+      .finally(()=>{observing=null})
+  }
+  return observing
 }
 export const memberState=()=>rpc('maintenance/status')
 export async function head(){
   const r=await rpc('kv/range',{key:control})
   const p=r.kvs?.[0]
   return p?{...parse(p.value),rev:p.mod_revision}:null
+}
+// Use only before touching a worker, or after confirming a no-op.
+// A failed observation closes the gate. It does not invalidate a clean copy.
+// Never use this wrapper for the publication of business transactions.
+export async function observeHead(){
+  try{return await head()}catch(e){e.observeOnly=true;throw e}
 }
 // 对同一个 head 版本做条件比较。旧进程即使在选举期间仍在工作，也无法覆盖新任期的记录。
 export function compareHead(current){
@@ -96,7 +122,7 @@ export function gatewaySummary(data,now,vip){
   if(process.env.XLX_REGION==='1'){
     // No exclusive lease for active-active sites. Retain earlier lease history for audit.
     const live=rows.filter(x=>x.up).map(x=>x.id)
-    return {active:live.join(','),rows:rows.map(x=>({...x,holder:false,state:x.up?'active':'offline'})),events}
+    return {active:live.join(','),rows:rows.map(x=>({...x,rerouted:data[gateKey(x.id)]?.rerouted||0,lastRoute:data[gateKey(x.id)]?.lastRoute,holder:false,state:x.up?'active':'offline'})),events}
   }
   const current=rows.find(x=>x.holder)
   return {vip,active:current?.id||'',epoch:live?.epoch||events[0]?.epoch||0,rows,events}
@@ -105,7 +131,9 @@ export async function gatewayClaim(g){
   insist(gatewayIDs.includes(g?.id)&&/^[a-f0-9-]{36}$/.test(g.boot)
     &&typeof g.ready==='boolean'&&typeof g.bound==='boolean','网关标识无效')
   if(process.env.XLX_REGION==='1'){
-    const info={id:g.id,boot:g.boot,ready:g.ready,bound:g.ready,at:Date.now()}
+    const info={id:g.id,boot:g.boot,ready:g.ready,bound:g.ready,at:Date.now(),
+      rerouted:Number.isSafeInteger(g.rerouted)?g.rerouted:0,
+      lastRoute:members.includes(g.lastRoute?.to)?{to:g.lastRoute.to,at:g.lastRoute.at}:undefined}
     await rpc('kv/put',{key:encode(gateKey(g.id)),value:pack(info)})
     return {active:g.ready}
   }
