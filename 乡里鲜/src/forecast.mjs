@@ -18,7 +18,7 @@ const median=a=>{
   const xs=a.slice().sort((x,y)=>x-y)
   return (xs[Math.floor(xs.length/2)]+xs[(xs.length-1)>>1])/2
 }
-// 按国务院办公厅年度通知展开连续放假区间和调休工作日，来源见 docs/AI销量预测.md。
+// 按国务院办公厅年度通知展开连续放假区间和调休工作日，来源见 docs/经营与客户/AI销量预测.md。
 const special=new Map()
 for(const [year,ranges,work] of [
   [2026,[[101,103],[215,223],[404,406],[501,505],[619,621],[925,927],[1001,1007]],[104,214,228,509,920,1010]],

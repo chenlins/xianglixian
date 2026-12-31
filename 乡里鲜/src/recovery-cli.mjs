@@ -5,7 +5,7 @@ import {existsSync,mkdtempSync,renameSync,readdirSync} from 'node:fs'
 
 const [command,source,keyFile,target]=process.argv.slice(2)
 try{
-  insist(['list','restore-to'].includes(command)&&source&&isAbsolute(source)&&keyFile&&isAbsolute(keyFile),'用法见 docs/服务器部署与灾难恢复.md，请填写绝对路径')
+  insist(['list','restore-to'].includes(command)&&source&&isAbsolute(source)&&keyFile&&isAbsolute(keyFile),'用法见 docs/运维与高可用/服务器部署与灾难恢复.md，请填写绝对路径')
   const key=keyFor({key:keyFile})
   const base=safeDir(resolve(source),false)
   if(command==='list'){
