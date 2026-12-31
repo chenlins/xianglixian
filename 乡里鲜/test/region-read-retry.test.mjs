@@ -23,8 +23,18 @@ async function fixture(t,fault,options={}){
     const site=req.headers['x-test-received']
     calls.push({site,raw})
     if(site==='a'||options.all){
+      if(fault==='empty'){res.writeHead(200,{'content-length':0});res.end();return}
       if(fault==='reset')return req.socket.destroy()
       if(fault==='timeout')return
+      if(['cut','late','big','large-ok'].includes(fault)){
+        const size=fault.startsWith('big')||fault==='large-ok'?160000:64
+        res.writeHead(200,{'content-length':size})
+        res.write(Buffer.alloc(size-1,97))
+        if(fault==='late')return
+        if(fault==='large-ok')return res.end('b')
+        setTimeout(()=>req.socket.destroy(),35)
+        return
+      }
       res.writeHead(fault)
     }
     res.end('reply-'+site)
@@ -40,7 +50,7 @@ async function fixture(t,fault,options={}){
   return {calls,post,pool,url}
 }
 
-for(const fault of ['reset','timeout',502,503,504]){
+for(const fault of ['reset','timeout','empty',502,503,504]){
   test('只读门店查询在 '+fault+' 后只切到一个其他健康站',async t=>{
     const {calls,post,pool}=await fixture(t,fault)
     const r=await post()
@@ -93,4 +103,34 @@ test('客户端先离开时取消待选站请求',async t=>{
   await wait(250)
   assert.equal(calls.length,1)
   assert.ok(pool.rows.every(x=>x.inflight===0))
+})
+for(const fault of ['cut','late'])test('只读查询收到 200 后正文中途'+(fault==='cut'?'断开':'超时')+'，不交付残缺响应，切换一次',async t=>{
+  const {post,calls}=await fixture(t,fault)
+  const reply=await post()
+  const text=await reply.text()
+  assert.equal(calls.length,2)
+  assert.equal(reply.headers.get('x-xlx-read-attempts'),'2')
+  assert.equal(text,'reply-'+calls[1].site)
+})
+test('大响应继续按流转发，开始交付后禁止重试',async t=>{
+  const {post,calls}=await fixture(t,'big')
+  await assert.rejects(async()=>{const r=await post();await r.text()})
+  assert.equal(calls.length,1)
+  const good=await fixture(t,'large-ok')
+  const body=await (await good.post()).text()
+  assert.equal(body.length,160000)
+  assert.equal(body.at(-1),'b')
+  assert.equal(good.calls.length,1)
+})
+test('下单、支付、退款在 200 后中断不重试，两个查询响应都损坏时不得交付半截内容',async t=>{
+  for(const op of ['submit','payMock','refund']){
+    const {post,calls}=await fixture(t,'cut')
+    await assert.rejects(async()=>{const r=await post(JSON.stringify({op}));await r.text()})
+    assert.equal(calls.length,1)
+  }
+  const {post,calls}=await fixture(t,'cut',{all:true})
+  const r=await post()
+  assert.equal(r.status,503)
+  assert.ok((await r.json()).error)
+  assert.equal(calls.length,2)
 })

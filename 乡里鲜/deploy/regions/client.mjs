@@ -99,6 +99,41 @@ export function createRelay({pool,refresh,send=http.request,readTimeout=2200}){
         out['x-xlx-ingress']=visit.id
         out['x-xlx-site']=ids.includes(out['x-xlx-node'])?out['x-xlx-node']:visit.id
       }
+      // Do not expose partial store data. Limit buffering per request, and
+      // once any response bytes have been committed never switch sites.
+      if(points&&response.statusCode===200){
+        const limit=128*1024
+        let total=0,streaming=false
+        const parts=[]
+        const broken=()=>{
+          if(failed&&!streaming)return
+          if(streaming||res.headersSent){if(!res.writableEnded)res.destroy();return}
+          unavailable()
+        }
+        response.on('error',broken)
+        response.once('aborted',broken)
+        const collect=part=>{
+          if(failed||res.destroyed){response.destroy();return}
+          total+=part.length
+          if(total<=limit){parts.push(part);return}
+          response.pause()
+          response.off('data',collect)
+          streaming=true
+          res.writeHead(response.statusCode,out)
+          for(const saved of parts)res.write(saved)
+          parts.length=0
+          if(res.write(part))response.pipe(res)
+          else res.once('drain',()=>response.pipe(res))
+        }
+        response.on('data',collect)
+        response.once('end',()=>{
+          if(streaming||failed||res.destroyed)return
+          if(!response.complete||!total){broken();return}
+          res.writeHead(response.statusCode,out)
+          res.end(Buffer.concat(parts,total))
+        })
+        return
+      }
       res.writeHead(response.statusCode,out)
       response.on('error',()=>res.destroy())
       response.pipe(res)
